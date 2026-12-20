@@ -34,6 +34,22 @@ object Aparelho {
     var memoriaModesta: Boolean = false
         private set
 
+    /**
+     * Endereço MAC do aparelho (cabo primeiro, depois Wi-Fi), para o suporte.
+     * Até o Android 10 o app consegue ler; do 11 em diante o sistema esconde
+     * (devolve nada ou o falso 02:00:00:00:00:00) e aqui sai null.
+     */
+    fun mac(): String? = runCatching {
+        val todas = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+        val ordem = listOf("eth0", "wlan0").mapNotNull { n -> todas.firstOrNull { it.name == n } } + todas
+        ordem.firstNotNullOfOrNull { i ->
+            i.hardwareAddress?.takeIf { b -> b.size == 6 && b.any { it.toInt() != 0 } && !(b[0] == 2.toByte() && b.drop(1).all { it.toInt() == 0 }) }
+        }?.joinToString(":") { "%02X".format(it) }
+    }.getOrNull() ?: listOf("eth0", "wlan0").firstNotNullOfOrNull { n ->
+        runCatching { java.io.File("/sys/class/net/$n/address").readText().trim().uppercase() }.getOrNull()
+            ?.takeIf { Regex("^([0-9A-F]{2}:){5}[0-9A-F]{2}$").matches(it) && it != "00:00:00:00:00:00" && it != "02:00:00:00:00:00" }
+    }
+
     fun conhecer(context: Context) {
         val gerente = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
             ?: return

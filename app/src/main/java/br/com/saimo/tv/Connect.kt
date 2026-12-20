@@ -895,6 +895,11 @@ object Connect {
                         put("tv", System.currentTimeMillis())
                     }.toString())
                 }
+                "temaOferta", "temaParte", "temaPadrao" -> {
+                    if (!autenticado) return
+                    // Tema mandado pelo celular (pergunta na TV antes de aplicar).
+                    br.com.saimo.tv.tema.TemaPeloConnect.naTv(context, cid ?: "", nome, json) { enviarTexto(it) }
+                }
                 "dados" -> {
                     if (!autenticado) return
                     // O que o celular tem entra aqui; as telas leem de novo ao voltar.

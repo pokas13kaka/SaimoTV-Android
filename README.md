@@ -47,6 +47,42 @@ tela. Só aceita download `https` de `github.com/<dono>/<repo>/releases/download
 `release-assets.githubusercontent.com`) e, se o `sha256` vier no JSON, recusa o
 arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualização".
 
+## Temas (`.saimo`) — em construção
+
+Ajustes → Aparência → **Temas**: importar um tema `.saimo`, aplicar com prévia de 15 s
+("Manter tema"; sem confirmar volta sozinho) e apagar (segurar OK ou botão Menu).
+Tocar num `.saimo` no gerenciador de arquivos abre a mesma tela. O tema vale por perfil.
+Segurar Voltar 5 s em Ajustes ou Temas volta ao padrão.
+
+Código em `app/src/main/java/br/com/saimo/tv/tema/`:
+
+- `Arquivo.kt`, `Validador.kt`, `Resolvedor.kt`, `Cores.kt`, `Padrao.kt`: leitura segura
+  do ZIP, validação e tema resolvido por aparelho e tela. Tradução do pacote TS
+  `SaimoPlayer/saimo-tema`; `TemaParidadeTest` confere os dois contra
+  `SaimoPlayer/docs/temas/casos/` (precisa do SaimoPlayer ao lado, ou `SAIMO_PLAYER`).
+- `assets/tema/contrato.json`: esquema, catálogo de textos e ícones, gerado por
+  `SaimoPlayer/scripts/temas/gerar_contrato.py` (não editar à mão).
+- `Pintor.kt`: aplica o tema às telas e às janelas que elas abrem, sem mudar layouts
+  (troca as cores do padrão, textos do catálogo, fontes, fundo, partículas, efeitos de
+  clique, contorno de foco do tema na TV).
+- `Particulas.kt`: efeitos de fundo e de botão; reduz sozinho se a tela ficar lenta.
+- `Temas.kt`, `TemasActivity.kt`: temas instalados, tema do perfil, tela de Temas.
+- `VideoDeFundo.kt`: vídeo de fundo sem som na tela Início (TV com 2 GB ou mais).
+- `NeveAcumulada.kt`: neve (etc.) acumulando em cima de capas, botões e menu, que cai ao clicar.
+- `TemaPeloConnect.kt`: celular manda o tema para a TV pelo Saimo Connect (a TV pergunta antes;
+  confere SHA-256, valida e aplica no perfil aberto). Só TV Box e Fire OS recebem por enquanto.
+
+Tema oficial de exemplo: `SaimoPlayer/docs/temas/casos/natal-saimo/` (gerado por
+`SaimoPlayer/scripts/temas/natal_saimo.py`).
+
+Ajustes → Sobre mostra o MAC do aparelho (cabo, depois Wi-Fi). No Android 11+ o sistema
+esconde o MAC dos apps: aparece "indisponível" com o ID do Saimo.
+
+Tela Temas lista a galeria da comunidade (baixar e instalar). Nada do tema aparece sobre
+vídeo (ao vivo, filmes, séries e trailers).
+
+Guia do formato: `SaimoPlayer/docs/temas.md`. Plano: `SaimoPlayer/docs/temas-plano.md`.
+
 ## Listas cifradas
 
 Endereço de listas que publica `c/k` é lido cifrado (AES-256-GCM), e a cópia no aparelho também fica cifrada (`Cofre.kt`). O build precisa de `../chaves/listas.json` (ou `SAIMO_CHAVES_LISTAS`), fora do Git: a chave entra em código nativo (`src/main/cpp`). Formato e limites: `SaimoCatalogos/docs/listas-cifradas.md`.

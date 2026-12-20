@@ -66,12 +66,15 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
             override fun onActivityCreated(activity: android.app.Activity, savedInstanceState: android.os.Bundle?) {
                 abertas += activity
                 Carro.aoCriar(activity)
+                // Antes da Camada: ela envolve o nosso interceptador no primeiro onResume.
+                br.com.saimo.tv.tema.Pintor.aoCriar(activity)
             }
             override fun onActivityStarted(activity: android.app.Activity) {}
             override fun onActivityResumed(activity: android.app.Activity) {
                 atividadeAtual = activity
                 TamanhoDaTela.instalarFoco(activity)
                 Camada.instalar(activity)
+                br.com.saimo.tv.tema.Pintor.aoRetomar(activity)
                 Conta.aoVoltar()
                 Connect.notificarMudancaDeEstado()
             }

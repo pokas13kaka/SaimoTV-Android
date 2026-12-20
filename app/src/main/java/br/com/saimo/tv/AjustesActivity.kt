@@ -93,7 +93,9 @@ class AjustesActivity : TelaComMenu() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_ajustes)
         findViewById<TextView>(R.id.ajustesSobre).text = getString(R.string.ajustes_sobre,
-            BuildConfig.VERSION_NAME, Preferencias.idCurto(this))
+            BuildConfig.VERSION_NAME, Aparelho.mac()
+                // Android 11+ esconde o MAC dos apps: fica o ID do Saimo no lugar.
+                ?: "indisponível neste Android (ID ${Preferencias.idCurto(this).ifBlank { "—" }})")
         lista = findViewById(R.id.ajustesLista)
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adaptador
@@ -155,6 +157,11 @@ class AjustesActivity : TelaComMenu() {
             // Conta Saimo (opcional): primeira opção, em destaque enquanto não há conta. No Kids não aparece.
             *(if (Kids.ativo()) emptyArray() else arrayOf<Linha>(
                 Opcao("Conta Saimo", { ContaTela.resumo() }, destaque = !Conta.logado) { ContaTela.abrir(this) { redesenhar() } })),
+            Opcao("Temas", {
+                val id = br.com.saimo.tv.tema.Temas.idAtual(this)
+                if (id.isEmpty()) "Mudar o visual do Saimo"
+                else "Em uso: " + (br.com.saimo.tv.tema.Temas.instalados(this).firstOrNull { it.id == id }?.nome ?: id)
+            }) { br.com.saimo.tv.tema.TemasActivity.abrir(this) },
         ) + (if (Kids.ativo()) emptyList() else listasAVista()) + Secao("Ajustes") + categorias().map { c -> Opcao(c.nome, { c.sobre }) { abrirCategoria(c) } } +
             Opcao("Verificar conexão", { "Internet, servidor, DNS, bloqueios e velocidade" }) { VerificarConexao.abrir(this) }
     }

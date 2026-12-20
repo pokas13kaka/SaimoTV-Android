@@ -132,6 +132,8 @@ class Destaque(
         view.alpha = 0f
         view.player = p
         view.visibility = View.VISIBLE
+        // Trailer no ar: os efeitos do tema saem de cima dele.
+        br.com.saimo.tv.tema.Pintor.aoRetomar(tela)
         p.addListener(object : Player.Listener {
             override fun onRenderedFirstFrame() {
                 trailerMostrou = true
@@ -153,6 +155,7 @@ class Destaque(
         trailerMostrou = false
         if (trailerPlayer == null) return
         trailerView?.player = null
+        br.com.saimo.tv.tema.Pintor.aoRetomar(tela)
         trailerView?.animate()?.cancel()
         trailerView?.alpha = 0f
         trailerView?.visibility = View.GONE

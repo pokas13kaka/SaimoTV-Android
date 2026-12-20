@@ -132,6 +132,29 @@
             <layout android:defaultWidth="1024dp" android:defaultHeight="640dp"
                 android:minWidth="720dp" android:minHeight="405dp" />
         </activity>
+        <!-- Temas (.saimo): Ajustes → Temas, e abrir um .saimo tocado no gerenciador de arquivos. -->
+        <activity
+            android:name=".tema.TemasActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Saimo">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:mimeType="application/vnd.saimo.tema+zip" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:scheme="file" />
+                <data android:host="*" />
+                <data android:mimeType="*/*" />
+                <data android:pathPattern=".*\\.saimo" />
+                <data android:pathPattern=".*\\..*\\.saimo" />
+            </intent-filter>
+        </activity>
         <activity
             android:name=".AcessibilidadeActivity"
             android:exported="false"

@@ -4,4 +4,9 @@
     <!-- Só o layout do celular tem este botão; a TV Box só precisa do id existir. -->
     <item name="paginaFiltrar" type="id" />
     <item name="tamanhoOriginal" type="id" />
+    <!-- Temas: o que o Pintor já aplicou em cada vista (evita repintar o que o próprio tema pintou). -->
+    <item name="temaPintado" type="id" />
+    <item name="temaVigia" type="id" />
+    <item name="temaArranjo" type="id" />
+    <item name="temaLogo" type="id" />
 </resources>

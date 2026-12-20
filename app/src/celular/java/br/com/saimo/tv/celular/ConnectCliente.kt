@@ -122,6 +122,11 @@ internal object ConnectCliente {
             if (canal == null && (ehAUltima || (querConectado && tv?.ip == c.ip))) principal.post { conectar(t) }
         }
         TvReversa.abrirSalao()
+        // Temas: só TV Box e Fire OS (app Android na TV) recebem; Vega, Samsung e LG ainda não.
+        br.com.saimo.tv.tema.TemaPeloConnect.transporte = object : br.com.saimo.tv.tema.TemaPeloConnect.Transporte {
+            override fun tvConectada(): String? = tv?.takeIf { conectado && it.marca == null }?.nome
+            override fun enviar(j: JSONObject): Boolean = this@ConnectCliente.enviar(j)
+        }
         // A última TV volta sozinha ao abrir o app.
         prefs().getString("ultima", null)?.let { j -> runCatching { JSONObject(j) }.getOrNull()?.let {
             val t = Tv(it.getString("id"), it.getString("nome"), it.getString("ip"),
@@ -337,6 +342,7 @@ internal object ConnectCliente {
                 avisar()
             }
             "denied" -> desconectar()
+            "temaPedir", "temaRecusado", "temaAplicado", "temaErro" -> br.com.saimo.tv.tema.TemaPeloConnect.noCelular(msg)
             "state" -> { estado = msg; avisar() }
             "textRequest" -> paraTodos { it.aoPedirTexto(msg.optString("hint", "Buscar"), msg.optString("value")) }
             "textDone" -> paraTodos { it.aoTerminarTexto() }
