@@ -35,6 +35,23 @@ object VerificarConexao {
         Resposta(0, e, 0L, 0L)
     }
 
+    /** O erro como veio, sem endereços: é o que o suporte precisa ver numa foto. */
+    private fun tecnico(e: Throwable): String {
+        var raiz: Throwable = e
+        while (raiz.cause != null && raiz.cause !== raiz) raiz = raiz.cause!!
+        val limpo = raiz.message.orEmpty()
+            .replace(Regex("https?://\\S+|/?(\\d{1,3}\\.){3}\\d{1,3}(:\\d+)?|[\\w-]+(\\.[\\w-]+)+(:\\d+)?"), "…").take(90)
+        return "Erro técnico: ${raiz.javaClass.simpleName}" + if (limpo.isBlank()) "" else " ($limpo)"
+    }
+
+    /** O mesmo pedido pela conexão do próprio Android, sem a do app: separa defeito nosso de bloqueio. */
+    private fun peloAndroid(url: String): Boolean = runCatching {
+        val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+        c.connectTimeout = 8000
+        c.readTimeout = 8000
+        try { c.responseCode in 1..499 } finally { c.disconnect() }
+    }.getOrDefault(false)
+
     /** O que travou: por quê e como resolver (os textos de docs/verificar-conexao.md). */
     private class Causa(val porque: String, val resolver: String)
 
@@ -70,23 +87,29 @@ object VerificarConexao {
         val certos = mutableListOf<String>()
         fun ok(t: String) { certos += "✓  $t" }
         fun aviso(t: String) { certos += "–  $t" }
-        fun falha(item: String, c: Causa) { falhas += "✗  $item\nPor quê: ${c.porque}\nComo resolver: ${c.resolver}" }
+        fun falha(item: String, c: Causa, erro: Exception? = null) {
+            falhas += "✗  $item\nPor quê: ${c.porque}\nComo resolver: ${c.resolver}" + erro?.let { "\n${tecnico(it)}" }.orEmpty()
+        }
 
         andamento("Testando a internet…")
         val urlGoogle = "http://connectivitycheck.gstatic.com/generate_204"
         val urlCloudflare = "http://cp.cloudflare.com/generate_204"
         val google = pedir(urlGoogle, 10)
         val cloudflare = pedir(urlCloudflare, 10)
-        val temInternet = google.codigo == 204 || cloudflare.codigo == 204
+        // O app falhou onde o próprio Android consegue: há internet, e o problema é o proxy ou o app.
+        val falhaDoApp = cloudflare.erro != null && peloAndroid(urlCloudflare)
+        val proxy = !System.getProperty("http.proxyHost").isNullOrBlank()
+        val temInternet = falhaDoApp || google.codigo == 204 || cloudflare.codigo == 204
         val portal = google.erro == null && google.codigo != 204
         when {
             portal -> falha("Internet", Causa("A rede intercepta os pedidos (código ${google.codigo}): página de login, proxy ou bloqueio.",
                 "Abra um navegador nesta rede e faça o login dela, ou use outra internet."))
             !temInternet -> falha("Internet", Causa("Nenhum site de teste respondeu: o aparelho está sem internet.",
                 "Confira o Wi-Fi ou o cabo, reinicie o roteador e o aparelho."))
+            falhaDoApp -> ok("Internet: funcionando no aparelho")
             else -> ok("Internet: funcionando")
         }
-        if (temInternet && cloudflare.codigo != 204) falha("Cloudflare (onde fica o Saimo)", causa(cloudflare, urlCloudflare))
+        if (temInternet && !falhaDoApp && cloudflare.codigo != 204) falha("Cloudflare (onde fica o Saimo)", causa(cloudflare, urlCloudflare), cloudflare.erro)
 
         var relogioErrado = false
         val dataDoServidor = if (google.dataDoServidor > 0) google.dataDoServidor else cloudflare.dataDoServidor
@@ -97,12 +120,17 @@ object VerificarConexao {
             else ok("Data e hora")
         }
 
+        if (falhaDoApp && proxy) falha("Proxy", Causa("Há um proxy configurado nesta rede que não responde: o app tenta passar por ele e não chega.",
+            "Nos ajustes do Wi-Fi do aparelho, coloque Proxy em Nenhum e reinicie."), cloudflare.erro)
+        else if (falhaDoApp) falha("Conexão do app", Causa("O Android deste aparelho conecta, mas o app não: é um defeito do Saimo neste aparelho, não da sua internet.",
+            "Tire uma foto desta tela inteira e envie ao suporte."), cloudflare.erro)
+
         andamento("Testando o servidor do Saimo…")
         val urlConta = "https://conta.saimo-tv.com.br/"
         val conta = pedir(urlConta)
         val contaOk = conta.codigo in 1..499
         if (contaOk) ok("Servidor do Saimo (login e sincronia)")
-        else falha("Servidor do Saimo (login e sincronia)", causa(conta, urlConta))
+        else falha("Servidor do Saimo (login e sincronia)", causa(conta, urlConta), conta.erro)
 
         var listaBloqueada = false
         for ((nome, base, arquivo) in listOf(
@@ -114,7 +142,7 @@ object VerificarConexao {
             if (r.codigo != 200) r = pedir(base + "c/k", 15)
             if (r.codigo == 200) ok(nome) else {
                 if (r.erro != null || r.codigo == 403 || r.codigo == 451) listaBloqueada = true
-                falha(nome, causa(r, base + arquivo))
+                falha(nome, causa(r, base + arquivo), r.erro)
             }
         }
 
@@ -131,7 +159,6 @@ object VerificarConexao {
         val vpn = runCatching {
             conectividade?.getNetworkCapabilities(conectividade.activeNetwork)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
         }.getOrDefault(false)
-        val proxy = !System.getProperty("http.proxyHost").isNullOrBlank()
         if (vpn || proxy) aviso("${if (vpn) "VPN" else "Proxy"} ligado: se algo falhar, desligue e teste de novo.")
         else ok("Sem proxy nem VPN")
 
@@ -148,11 +175,13 @@ object VerificarConexao {
                 mbps >= 3 -> falha("Velocidade: $mbps Mbps", Causa("A internet está lenta: vídeos em HD podem travar.", melhorar))
                 else -> falha("Velocidade: $mbps Mbps", Causa("A internet está muito lenta: os vídeos vão travar.", melhorar))
             }
-        } else falha("Velocidade", causa(v, urlVelocidade))
+        } else falha("Velocidade", causa(v, urlVelocidade), v.erro)
 
         val bloqueiaCloudflare = google.codigo == 204 && (cloudflare.codigo != 204 || !contaOk || listaBloqueada)
         val diagnostico = when {
             falhas.isEmpty() -> null
+            falhaDoApp && proxy -> "o proxy configurado na rede do aparelho não responde. Desligue o proxy nos ajustes do Wi-Fi."
+            falhaDoApp -> "o problema é do app neste aparelho, não da sua internet. Envie uma foto desta tela ao suporte."
             portal -> "a rede exige login ou está interceptando o acesso."
             !temInternet -> "o aparelho está sem internet."
             relogioErrado -> "o relógio do aparelho está errado. Acerte a data e a hora primeiro."
@@ -164,6 +193,7 @@ object VerificarConexao {
             1 -> "1 problema encontrado"
             else -> "${falhas.size} problemas encontrados"
         }
+        aviso("Aparelho: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL} · Android ${android.os.Build.VERSION.RELEASE} · app ${BuildConfig.VERSION_NAME} ${BuildConfig.FLAVOR}")
         val topo = listOfNotNull(diagnostico?.let { "DIAGNÓSTICO: $it" })
         return veredito to (topo + falhas + certos).joinToString("\n\n")
     }
