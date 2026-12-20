@@ -196,7 +196,7 @@ object Playback {
      * sistema achou o que o DoH não achou, o DoH sai de cena até o app fechar,
      * para não pagar a espera dele a cada troca de canal.
      */
-    private class Resolvedor(private val doh: okhttp3.Dns) : okhttp3.Dns {
+    internal class Resolvedor(private val doh: okhttp3.Dns) : okhttp3.Dns {
         @Volatile private var derrotas = 0
 
         /// Respostas do DoH guardadas por 5 minutos. Sem isso, cada troca de
@@ -206,7 +206,7 @@ object Playback {
 
         override fun lookup(hostname: String): List<InetAddress> {
             if (derrotas >= 3) return okhttp3.Dns.SYSTEM.lookup(hostname)
-            val agora = android.os.SystemClock.elapsedRealtime()
+            val agora = System.nanoTime() / 1_000_000
             guardados[hostname]?.let { (quando, enderecos) -> if (agora - quando < DNS_VALIDADE_MS) return enderecos }
             return try {
                 doh.lookup(hostname).also {
@@ -214,7 +214,9 @@ object Playback {
                     if (guardados.size > 256) guardados.clear()
                     guardados[hostname] = agora to it
                 }
-            } catch (falha: java.net.UnknownHostException) {
+            // IOException, e não só "host desconhecido": o OkHttp repassa cru o erro
+            // de SSL do 1.1.1.1, e sem isto nenhum pedido saía naquela rede.
+            } catch (falha: java.io.IOException) {
                 val doSistema = runCatching { okhttp3.Dns.SYSTEM.lookup(hostname) }.getOrNull()
                     ?: throw falha
                 derrotas++

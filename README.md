@@ -744,3 +744,5 @@ A lista `radios.txt` agora vem como `nome|endereço|logo|estilo|uf`. A tela de r
 
 - A senha do controle parental viaja na Conta Saimo e vale em todos os aparelhos (vale a troca mais nova).
 - "Verificar conexão" diz o que travou, por quê e como resolver (3.8.1).
+
+- TV Box e celular: se o DNS seguro (1.1.1.1) falhar com erro de SSL na rede, o app usa o DNS do aparelho (antes nada conectava).
