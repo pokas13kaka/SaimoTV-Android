@@ -58,7 +58,25 @@ object Parental {
 
     fun trocar(context: Context, atual: String, nova: String): Boolean {
         if (!conferir(context, atual) || !Regex("\\d{4}").matches(nova)) return false
-        prefs(context).edit().putString("senha", hash(nova)).apply()
+        prefs(context).edit().putString("senha", hash(nova)).putLong("em", System.currentTimeMillis()).apply()
+        Conta.agendar(1_000)
         return true
+    }
+
+    /** Para a conta: a senha trocada vale em todos os aparelhos. Null com a de fábrica. */
+    fun paraConta(context: Context): org.json.JSONObject? {
+        val senha = prefs(context).getString("senha", null)?.takeIf { it.isNotBlank() } ?: return null
+        // Trocada antes desta versão: não tem data; vale 1 (perde para qualquer troca nova).
+        return org.json.JSONObject().put("senha", senha).put("em", prefs(context).getLong("em", 1L))
+    }
+
+    fun aplicarDaConta(context: Context, json: org.json.JSONObject) {
+        val senha = json.optString("senha")
+        val em = json.optLong("em")
+        val daqui = prefs(context).getString("senha", null)
+        if (!Regex("[0-9a-f]{64}").matches(senha)) return
+        if (daqui.isNullOrBlank() || em > prefs(context).getLong("em", 1L)) {
+            prefs(context).edit().putString("senha", senha).putLong("em", em).apply()
+        }
     }
 }

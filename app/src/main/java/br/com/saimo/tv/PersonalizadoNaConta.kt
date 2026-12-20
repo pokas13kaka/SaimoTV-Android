@@ -94,6 +94,7 @@ object PersonalizadoNaConta {
         val er = lista("epgsRem"); if (er.isNotEmpty()) s.put("epgsRemovidos", JSONArray(er.map { JSONObject().put("url", it.optString("id")).put("em", it.optLong("em")) }))
         val ed = lista("editadas"); if (ed.isNotEmpty()) s.put("editadas", JSONArray(ed))
         val edr = lista("editadasRem"); if (edr.isNotEmpty()) s.put("editadasRemovidas", JSONArray(edr))
+        Parental.paraConta(ctx())?.let { s.put("parental", it) }
         return s
     }
 
@@ -123,6 +124,7 @@ object PersonalizadoNaConta {
     /** Junta o que veio da conta; true se algo que muda canais ou guia mudou. */
     fun aplicar(json: JSONObject): Boolean {
         var mudou = false
+        json.optJSONObject("parental")?.let { Parental.aplicarDaConta(ctx(), it) }
         json.optJSONObject("regionais")?.let { if (CanaisRegionais.aplicarDaConta(ctx(), it)) mudou = true }
         if (juntar("epgs", json.optJSONArray("epgs"), "epgsRem", json.optJSONArray("epgsRemovidos"), "url", "url")) mudou = true
         if (juntar("editadas", json.optJSONArray("editadas"), "editadasRem", json.optJSONArray("editadasRemovidas"), "id", "id")) mudou = true

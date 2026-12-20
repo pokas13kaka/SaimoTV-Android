@@ -28,7 +28,7 @@ object Estatisticas {
     }
 
     private fun plataforma(context: Context) =
-        if (context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) "tvbox" else "celular"
+        if (BuildConfig.FLAVOR == "tv" || context.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)) "tvbox" else "celular"
 
     private val NOMES = mapOf("tvbox" to "TV Box", "celular" to "Celular", "iphone" to "iPhone", "mac" to "Mac",
         "windows" to "Windows", "linux" to "Linux", "roku" to "Roku", "samsung" to "Samsung", "lg" to "LG",

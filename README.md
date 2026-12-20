@@ -739,3 +739,8 @@ A lista `radios.txt` agora vem como `nome|endereço|logo|estilo|uf`. A tela de r
 - **Verificar conexão** no fim dos Ajustes: internet, hora, servidor do Saimo, listas, DNS, proxy e velocidade, com relatório (contrato: SaimoPlayer `docs/verificar-conexao.md`).
 - **Estatísticas pela conta**: horas por plataforma, horas de filmes, séries e TV ao vivo, e o que mais foi assistido (contrato: SaimoPlayer `docs/tempo-assistido.md`). Vai dentro do pacote que já era sincronizado, sem pedido novo ao Cloudflare. Conteúdo adulto não entra na lista.
 - "Limpar buscas" nas buscas recentes; velocidade 1,75x.
+
+## 3.8.1
+
+- A senha do controle parental viaja na Conta Saimo e vale em todos os aparelhos (vale a troca mais nova).
+- "Verificar conexão" diz o que travou, por quê e como resolver (3.8.1).
