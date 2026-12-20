@@ -366,7 +366,10 @@ object Pintor {
         // Fundo
         v.background?.let { bg ->
             val grande = fundoLivre && lw > 0 && v.width >= lw * 0.85f && v.height >= lh * 0.85f
-            if (grande && bg is ColorDrawable && (FUNDO[bg.color] == "fundo" || bg.color == p.cor("fundo"))) {
+            // Fundo de tela inteira do app (cor lisa do TV Box ou a imagem "aurora" do celular): sai, para o fundo do tema aparecer.
+            val fundoDoApp = bg is ColorDrawable && (FUNDO[bg.color] == "fundo" || bg.color == p.cor("fundo")) ||
+                bg is android.graphics.drawable.BitmapDrawable || bg is LayerDrawable && (0 until bg.numberOfLayers).any { bg.getDrawable(it) is android.graphics.drawable.BitmapDrawable }
+            if (grande && fundoDoApp) {
                 v.background = null // deixa ver o fundo do tema e as partículas de trás
             } else if (m[1] == NADA || m[1] != corDe(bg)) {
                 if (recolorir(bg, p)) m[1] = corDe(v.background) ?: NADA
