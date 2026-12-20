@@ -145,7 +145,10 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
     private val tick = object : Runnable {
         override fun run() {
             // Tempo de uso também ao vivo (o filme conta no PlayerActivity).
-            Estatisticas.tocando(this@MainActivity, ::player.isInitialized && player.isPlaying)
+            val canal = ordered.getOrNull(current)
+            // Canal adulto conta só no total: o nome não entra em "mais assistidos".
+            val nome = canal?.takeUnless { c -> Categorias.de(c) == "Adulto" || Unlock.channels().any { it.name == c.name } }?.name
+            Estatisticas.tocando(this@MainActivity, ::player.isInitialized && player.isPlaying, nome.orEmpty(), "v")
             if (Epg.tick()) {
                 // O refresh reconstrói as linhas visíveis; sem repor o foco na
                 // posição que a pessoa escolheu, ele voltaria para onde o

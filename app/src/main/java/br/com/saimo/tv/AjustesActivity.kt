@@ -155,7 +155,8 @@ class AjustesActivity : TelaComMenu() {
             // Conta Saimo (opcional): primeira opção, em destaque enquanto não há conta. No Kids não aparece.
             *(if (Kids.ativo()) emptyArray() else arrayOf<Linha>(
                 Opcao("Conta Saimo", { ContaTela.resumo() }, destaque = !Conta.logado) { ContaTela.abrir(this) { redesenhar() } })),
-        ) + (if (Kids.ativo()) emptyList() else listasAVista()) + Secao("Ajustes") + categorias().map { c -> Opcao(c.nome, { c.sobre }) { abrirCategoria(c) } }
+        ) + (if (Kids.ativo()) emptyList() else listasAVista()) + Secao("Ajustes") + categorias().map { c -> Opcao(c.nome, { c.sobre }) { abrirCategoria(c) } } +
+            Opcao("Verificar conexão", { "Internet, servidor, DNS, bloqueios e velocidade" }) { VerificarConexao.abrir(this) }
     }
 
     /**
@@ -353,6 +354,13 @@ class AjustesActivity : TelaComMenu() {
             GuiasEListasTela.abrir(this) { redesenhar() }
         },
         Opcao("Estatísticas", { Estatisticas.texto(this) }) { },
+        Opcao("Horas por plataforma", { Estatisticas.porPlataforma(this).ifEmpty { "Ainda nada" } }) { },
+        Opcao("Filmes, séries e TV ao vivo", { Estatisticas.porTipo(this) }) { },
+        Opcao("O que você mais assistiu", { Estatisticas.maisVistos(this).firstOrNull() ?: "Ainda nada" }) {
+            val lista = Estatisticas.maisVistos(this).ifEmpty { listOf("Ainda nada") }
+            android.app.AlertDialog.Builder(this).setTitle("O que você mais assistiu")
+                .setItems(lista.toTypedArray(), null).setPositiveButton("Fechar", null).show()
+        },
     )
 
     private fun sistema(): List<Linha> = listOf(

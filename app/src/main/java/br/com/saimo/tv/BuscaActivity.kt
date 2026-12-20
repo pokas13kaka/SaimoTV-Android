@@ -487,6 +487,9 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
             Inicio.Cartao(t, "", t.take(1).uppercase(), subtitulo = null) {
                 digitado.clear(); digitado.append(t); atualizar(true)
             }
+        } + Inicio.Cartao("Limpar buscas", "", "×", subtitulo = null) {
+            Preferencias.historicoBusca = emptyList()
+            mostrarInicio()
         }, Inicio.Tipo.LARGO)))
     }
 }

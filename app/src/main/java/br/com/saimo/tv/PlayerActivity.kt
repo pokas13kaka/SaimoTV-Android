@@ -1402,7 +1402,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         if (!tocou) return
         if (r.reservado) return
         Progresso.salvar(this, r.chave(ep), p.currentPosition, p.duration)
-        Estatisticas.tocando(this, p.isPlaying)
+        Estatisticas.tocando(this, p.isPlaying, r.nomeChave, if (r.serie) "s" else "f")
         ProximaNaTv.atualizar(this, r, ep, p.currentPosition, p.duration)
     }
 
@@ -1685,7 +1685,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
     private fun painelVelocidade() {
         val p = player ?: return
         val atual = p.playbackParameters.speed
-        Painel.mostrar(this, "Velocidade", listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f).map { v ->
+        Painel.mostrar(this, "Velocidade", listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).map { v ->
             Painel.Item(if (v == 1f) "Normal" else "${v}x", marcado = v == atual) {
                 p.setPlaybackSpeed(v)
                 montarBotoes()
