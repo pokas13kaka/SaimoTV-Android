@@ -156,8 +156,12 @@ class GradeActivity : TelaComMenu() {
         findViewById<TextView>(R.id.gradeTipo).setOnClickListener { escolherTipo() }
         val colunas = ((resources.displayMetrics.widthPixels / resources.displayMetrics.density - 140) / 150)
             .toInt().coerceIn(if (BuildConfig.FLAVOR == "celular") 3 else 4, 8)
-        this.colunas = colunas
-        capas.layoutManager = GridLayoutManager(this, colunas)
+        // O tema pode pedir outra quantidade de colunas (ou calcular pela largura do cartão).
+        val doTema = br.com.saimo.tv.tema.Temas.resolvido(this, "guia")?.let { r ->
+            br.com.saimo.tv.tema.Arranjo.colunas(r, br.com.saimo.tv.tema.Arranjo.secaoDe(this, r), 0, resources.displayMetrics.density)
+        }
+        this.colunas = doTema ?: colunas
+        capas.layoutManager = GridLayoutManager(this, this.colunas)
         capas.adapter = adaptador
         capas.setHasFixedSize(true)
         capas.setItemViewCacheSize(colunas * 2)
@@ -601,7 +605,7 @@ class GradeActivity : TelaComMenu() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.item_capa, parent, false)
             // A capa ocupa a coluna inteira, na proporção do pôster.
-            val largura = (parent.width - parent.paddingStart - parent.paddingEnd) / colunas
+            val largura = (parent.width - parent.paddingStart - parent.paddingEnd) / (capas.layoutManager as GridLayoutManager).spanCount
             if (largura > 0) {
                 val d = resources.displayMetrics.density
                 val util = largura - (16 * d).toInt()

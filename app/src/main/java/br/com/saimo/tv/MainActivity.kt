@@ -811,6 +811,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         }
         if (isModoRadio) return teclaNaRadio(keyCode, event)
         val listOpen = listPanel.visibility == View.VISIBLE
+        if (listOpen && setaDoMenuDoTema(keyCode)) return true
         if (multiTela && !listOpen) teclaNaMultiTela(keyCode)?.let { return it }
         return when (keyCode) {
             // Um toque no OK mostra o que está no ar; segurar três segundos é
@@ -1818,14 +1819,80 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     private fun montarMenuGlobal() {
         val raiz = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.FrameLayout ?: return
         val barra = MenuGlobal.criar(this, Aba.AO_VIVO)
-        barra.setBackgroundResource(R.drawable.bg_top_scrim)
+        val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(this)
+        lugarDoMenu = lugar
         barra.visibility = View.GONE
+        menuGlobal = barra
+        if (lugar != null) { montarMenuDoTema(raiz, barra, lugar); return }
+        barra.setBackgroundResource(R.drawable.bg_top_scrim)
         raiz.addView(barra, android.widget.FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        menuGlobal = barra
         // A lista começa abaixo do menu.
         listPanel.setPadding(listPanel.paddingLeft, (46 * resources.displayMetrics.density).toInt(),
             listPanel.paddingRight, listPanel.paddingBottom)
+    }
+
+    private var lugarDoMenu: br.com.saimo.tv.tema.LugarDoMenu? = null
+
+    /** A faixa que o menu ocupa na beirada dele, com as margens (0 enquanto está escondido). */
+    private fun faixaDoMenu(beirada: String): Int {
+        val barra = menuGlobal?.takeIf { it.visibility == View.VISIBLE } ?: return 0
+        val lugar = lugarDoMenu ?: return if (beirada == "topo") barra.height else 0
+        if (lugar.beirada != beirada) return 0
+        return (if (lugar.vertical) barra.width else barra.height) + lugar.margem * 2
+    }
+
+    /** Menu em outra beirada (tema): a lista e o cartão de prévia abrem espaço para ele. */
+    private fun montarMenuDoTema(raiz: android.widget.FrameLayout, barra: View, lugar: br.com.saimo.tv.tema.LugarDoMenu) {
+        val cheio = ViewGroup.LayoutParams.MATCH_PARENT; val justo = ViewGroup.LayoutParams.WRAP_CONTENT
+        if (!lugar.temFundo) barra.setBackgroundColor(0xE60B0E14.toInt())
+        val lado = when (lugar.beirada) {
+            "topo" -> android.view.Gravity.TOP; "baixo" -> android.view.Gravity.BOTTOM
+            "esquerda" -> android.view.Gravity.START; else -> android.view.Gravity.END
+        }
+        raiz.addView(barra, android.widget.FrameLayout.LayoutParams(
+            if (lugar.vertical || lugar.flutuante) justo else cheio, if (!lugar.vertical || lugar.flutuante) justo else cheio,
+            lado or lugar.gravidade()).apply { setMargins(lugar.margem, lugar.margem, lugar.margem, lugar.margem) })
+        val previa = findViewById<View>(R.id.previa)
+        val lista = listPanel.layoutParams as ViewGroup.MarginLayoutParams
+        val cartao = previa.layoutParams as ViewGroup.MarginLayoutParams
+        var larguraDaPrevia = 0
+        val direita = cartao.rightMargin; val fim = cartao.marginEnd; val baixo = cartao.bottomMargin
+        barra.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val e = faixaDoMenu("esquerda"); val b = faixaDoMenu("baixo"); val c = faixaDoMenu("topo")
+            if (lista.leftMargin == e && lista.bottomMargin == b && lista.topMargin == c && e + b + c > 0) return@addOnLayoutChangeListener
+            lista.leftMargin = e; lista.marginStart = e; lista.bottomMargin = b; lista.topMargin = c
+            cartao.rightMargin = direita + faixaDoMenu("direita"); cartao.marginEnd = fim + faixaDoMenu("direita")
+            cartao.bottomMargin = baixo + b
+            // Menu do lado: sobra menos largura, e o cartão encolhe em vez de passar por baixo da lista.
+            val sobra = (raiz.width - e - panelWidth() - cartao.rightMargin - 8 * resources.displayMetrics.density).toInt()
+            if (larguraDaPrevia == 0) larguraDaPrevia = cartao.width
+            if (lugar.vertical && sobra > 0) cartao.width = if (larguraDaPrevia > 0) minOf(larguraDaPrevia, sobra) else sobra
+            barra.post { listPanel.requestLayout(); previa.requestLayout(); listPanel.post { encaixarAoLadoDaLista() } }
+        }
+    }
+
+    /** Setas entre a lista e o menu quando ele não está em cima. true = já tratou. */
+    private fun setaDoMenuDoTema(codigo: Int): Boolean {
+        val lugar = lugarDoMenu ?: return false
+        val paraLa = when (lugar.beirada) {
+            "esquerda" -> KeyEvent.KEYCODE_DPAD_LEFT; "direita" -> KeyEvent.KEYCODE_DPAD_RIGHT
+            "baixo" -> KeyEvent.KEYCODE_DPAD_DOWN; else -> KeyEvent.KEYCODE_DPAD_UP
+        }
+        val deVolta = when (paraLa) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> KeyEvent.KEYCODE_DPAD_RIGHT; KeyEvent.KEYCODE_DPAD_RIGHT -> KeyEvent.KEYCODE_DPAD_LEFT
+            KeyEvent.KEYCODE_DPAD_DOWN -> KeyEvent.KEYCODE_DPAD_UP; else -> KeyEvent.KEYCODE_DPAD_DOWN
+        }
+        if (menuGlobal?.hasFocus() == true) {
+            if (codigo != deVolta || ordered.isEmpty()) return false
+            focusRow(listaFoco.coerceIn(0, ordered.size - 1)); return true
+        }
+        if (lugar.vertical && codigo == paraLa && channels.hasFocus()) { MenuGlobal.focar(menuGlobal, Aba.AO_VIVO); return true }
+        // Do alto da lista, mais uma para cima chega ao menu, esteja ele onde estiver.
+        if (codigo == KeyEvent.KEYCODE_DPAD_UP && !channels.hasFocus() && currentFocus?.focusSearch(View.FOCUS_UP).let { it == null || it === currentFocus }) {
+            MenuGlobal.focar(menuGlobal, Aba.AO_VIVO); return true
+        }
+        return false
     }
 
     private fun openList() {
@@ -1941,14 +2008,14 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val d = resources.displayMetrics.density
         val raiz = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
         val margem = 16 * d
-        val topo = (menuGlobal?.takeIf { it.visibility == View.VISIBLE }?.height ?: 0) + margem / 2
+        val topo = faixaDoMenu("topo") + margem / 2
         val previa = findViewById<View>(R.id.previa)
         // O cartão de prévia fica embaixo à direita; o vídeo para logo acima
         // dele — pela posição real do cartão, e não pela altura lida antes do
         // layout, que sobrava e deixava o vídeo menor do que cabia.
         val baixo = if (previa.visibility == View.VISIBLE && previa.top > 0) previa.top - 8 * d
-                    else raiz.height - (150 * d + 40 * d + 8 * d)
-        palco.encaixar(panelWidth() + margem, topo, raiz.width - margem, baixo)
+                    else raiz.height - faixaDoMenu("baixo") - (150 * d + 40 * d + 8 * d)
+        palco.encaixar(faixaDoMenu("esquerda") + panelWidth() + margem, topo, raiz.width - faixaDoMenu("direita") - margem, baixo)
     }
 
     override fun painelAbriu(larguraPx: Int) {

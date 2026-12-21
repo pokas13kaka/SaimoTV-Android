@@ -130,6 +130,7 @@ class NovelinhaPlayerActivity : ComponentActivity(), Carro.PausaAoDirigir {
         raiz.addView(topo, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.START))
         barra = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
+            tag = "temaFilmes" // o tema troca o desenho desta barra
             progressTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
         }
         raiz.addView(barra, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (4 * d).toInt(), Gravity.BOTTOM))

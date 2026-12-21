@@ -1192,6 +1192,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             total.text = ""
         }
         agora.text = tempo(posicao)
+        // O tema pode pedir outro formato (total, restante ou porcentagem).
+        br.com.saimo.tv.tema.BarraDoTema.textos(this, posicao, duracao, ::tempo)?.let { (a, z) -> agora.text = a; total.text = z }
         val relogioAgora = SystemClock.elapsedRealtime()
         // A cada 30 s: a pausa e a saída da tela já guardam o ponto exato, e
         // cada gravação reescreve o arquivo de progresso inteiro.

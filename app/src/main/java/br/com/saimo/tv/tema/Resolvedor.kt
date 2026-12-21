@@ -53,8 +53,17 @@ data class TemaResolvido(
     val animacoes: Map<String, Any?>,
     val sons: Map<String, Any?>,
     val controleRemoto: Map<String, Any?>,
+    /** Barras de progresso: "aoVivo" e "filmes" (seção 13.3 do guia). */
+    val barras: Map<String, Map<String, Any?>>,
     val compat: List<String>,
 ) {
+    /** Lugar do menu (seção 9.5); null = o de sempre. */
+    val disposicao: Map<String, Any?>? get() = layout["menu"].obj()?.get("disposicao").obj()
+
+    /** Medidas da grade de uma seção; null se o tema não mexeu nela. */
+    fun medida(secao: String): Map<String, Any?>? =
+        layout["secoes"].obj()?.get(secao).obj()?.get("medida").obj()?.takeIf { it["personalizada"] == true }
+
     /** Cor sólida (gradiente: a primeira parada) como int ARGB. */
     fun argb(nome: String): Int? = when (val c = cores[nome]) {
         is String -> Cores.argb(c)
@@ -221,16 +230,20 @@ object Resolvedor {
             "espacamento" to corta(forma["espacamento"], 4.0, 32.0, 12.0),
         )
         val secoes = LinkedHashMap<String, Map<String, Any?>>()
+        val escritas = m["layout"].obj()?.get("secoes").obj().orEmpty()
+        val maxColunas = if (ctx.app == "celular" || ctx.app == "iphone") 4.0 else 10.0
         for ((k, v) in lay["secoes"].obj().orEmpty()) {
             val s = LinkedHashMap(v.obj() ?: continue)
             s["modo"] = escolha(s["modo"], listOf("cartoes", "lista", "fileiras", "compacto"), "cartoes")
             if (s.containsKey("formato") && s["formato"] !in listOf("poster", "paisagem", "quadrado", "circulo")) s.remove("formato")
-            if (s.containsKey("colunas")) s["colunas"] = Math.round(corta(s["colunas"], 2.0, if (ctx.app == "celular" || ctx.app == "iphone") 4.0 else 10.0, 4.0)).toDouble()
+            s["medida"] = Disposicao.medida(s, escritas[k], maxColunas, cap.sombra, cap.gradienteAoVivo, ::cor)
+            if (s.containsKey("colunas")) s["colunas"] = Math.round(corta(s["colunas"], 1.0, maxColunas, 4.0)).toDouble()
             if (s.containsKey("cantos")) s["cantos"] = corta(s["cantos"], 0.0, 32.0, cantos)
             secoes[k] = s
         }
         val menu = LinkedHashMap(lay["menu"].obj().orEmpty())
         if (menu["posicao"] == "inferior" && ("tv" in gs || "computador" in gs)) menu["posicao"] = "lateral"
+        menu["disposicao"] = Disposicao.menu(menu, "tv" in gs, cap.gradienteAoVivo, ::cor)
         menu["ocultar"] = menu["ocultar"].lista().orEmpty().filter { it != "ajustes" && it != "temas" }
         val layout = linkedMapOf<String, Any?>("formaPadrao" to formaPadrao, "secoes" to secoes, "menu" to menu,
             "densidade" to escolha(lay["densidade"], listOf("compacta", "confortavel", "espacosa"), "confortavel"))
@@ -354,6 +367,13 @@ object Resolvedor {
         )
         if (!cap.focoAnimado && temaFoco != null && ((temaFoco["animacao"] as? String).isNullOrEmpty().not() || temaFoco["brilho"].obj() != null)) compat += "foco-simples"
 
+        // Barras de progresso (ao vivo x filmes e séries)
+        val bruto = m["barras"].obj().orEmpty()
+        val basePadrao = misturar(Padrao.BARRAS["padrao"], bruto["padrao"])
+        fun barra(nome: String) = Disposicao.barra(misturar(misturar(basePadrao, Padrao.BARRAS[nome]), bruto[nome]).obj()!!,
+            cap.barraRica, ctx.reduzirMovimento, nome == "aoVivo", bruto["padrao"].obj() != null || bruto[nome].obj() != null, materiais.keys, compat, ::cor)
+        val barras = linkedMapOf("aoVivo" to barra("aoVivo"), "filmes" to barra("filmes"))
+
         // Animações
         val an = misturar(Padrao.ANIMACOES, m["animacoes"]).obj()!!
         var transicao = escolha(an["transicaoTela"], listOf("nenhuma", "esmaecer", "deslizar", "zoom", "vidro"), "esmaecer")
@@ -397,7 +417,7 @@ object Resolvedor {
             escala = corta(tip["escala"], 0.85, 1.3, 1.0), estilos = estilos, textos = textos,
             estiloIcone = estiloIcone, icones = ic, fundo = fundo, marca = marca, layout = layout, materiais = materiais,
             efeitosFundo = efeitosFundo, efeitosBotao = efeitosBotao, acumulo = acumulo, foco = foco, animacoes = animacoes,
-            sons = sons, controleRemoto = controleRemoto, compat = compat.toList(),
+            sons = sons, controleRemoto = controleRemoto, barras = barras, compat = compat.toList(),
         )
     }
 

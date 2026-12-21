@@ -36,7 +36,7 @@ import br.com.saimo.tv.R
  * material de vidro e a entrada animada. Tudo o que um tema pede aqui é
  * reaplicável: roda a cada layout sem acumular efeito.
  */
-internal object Arranjo {
+object Arranjo {
 
     private val ABA_PARA_SECAO = mapOf(
         Aba.BUSCAR to "busca", Aba.INICIO to "inicio", Aba.AO_VIVO to "aoVivo", Aba.EVENTOS to "eventos",
@@ -116,89 +116,241 @@ internal object Arranjo {
 
     // ---------------------------------------------------------------- capas
 
-    fun secaoDe(a: Activity): String = when (a.javaClass.simpleName) {
-        "BuscaActivity" -> "busca"
-        "RadiosActivity", "CelularRadioActivity" -> "radios"
-        "EventosActivity", "CelularEventosActivity" -> "eventos"
-        "MainActivity" -> "aoVivo"
-        else -> "filmes"
+    fun secaoDe(a: Activity, r: TemaResolvido): String {
+        // Início e Favoritos seguem Filmes quando o tema não fala deles.
+        fun ou(nome: String) = if (r.medida(nome) != null) nome else "filmes"
+        return when (a.javaClass.simpleName) {
+            "BuscaActivity" -> "busca"
+            "RadiosActivity", "CelularRadioActivity" -> "radios"
+            "EventosActivity", "CelularEventosActivity" -> "eventos"
+            "MainActivity" -> "aoVivo"
+            "EscolhaActivity" -> ou("inicio")
+            "GradeActivity" -> if (a.intent?.extras?.getString("grade.tipo") == "favoritos") ou("favoritos") else "filmes"
+            else -> "filmes"
+        }
     }
 
-    private fun padrao(s: Map<String, Any?>) = s["modo"] == "cartoes" && (s["formato"] ?: "poster") == "poster" &&
-        (s["tamanho"] ?: "medio") == "medio" && s["mostrarTitulo"] == null && s["colunas"] == null && s["cantos"] == null
+    private fun Map<String, Any?>.d(k: String) = this[k].num()
 
-    /** Um cartão de capa (item_capa): formato, tamanho, lista e título. */
+    /** Um cartão de capa (item_capa) ou de canal (item_cartao_largo): forma, tamanho, caixa e título do tema. */
     fun capa(r: TemaResolvido, secao: String, item: LinearLayout) {
-        val s = r.layout["secoes"].obj()?.get(secao).obj() ?: return
         if (item.getTag(R.id.temaArranjo) === r) return
-        item.setTag(R.id.temaArranjo, r)
-        material(r, "cartoes", item)
-        if (padrao(s)) return
-        // Formato e lista valem para a capa de título (pôster de 190 dp); os
-        // cartões de canal, evento e filtro têm desenho próprio.
-        val altura = item.getChildAt(0)?.layoutParams?.height ?: 0
-        if (item.childCount != 2 || kotlin.math.abs(altura - 190 * item.resources.displayMetrics.density) > 2) return
-        val d = item.resources.displayMetrics.density
-        fun dp(v: Float) = (v * d).toInt()
         val moldura = item.getChildAt(0) as? FrameLayout ?: return
         val nome = item.findViewById<TextView>(R.id.capaNome) ?: return
+        val d = item.resources.displayMetrics.density
+        val lista = item.parent as? RecyclerView
+        val emGrade = lista?.layoutManager as? GridLayoutManager
+        val altura = moldura.layoutParams?.height ?: 0
+        fun alturaDe(v: Float) = kotlin.math.abs(altura - v * d) <= 2
+        item.setTag(R.id.temaArranjo, r)
+        material(r, "cartoes", item)
+        // Só a capa de título e o cartão de canal: evento, filtro e categoria têm desenho próprio.
+        val deCanal = item.findViewById<View>(R.id.capaSub) != null && alturaDe(140f)
+        if (!deCanal && !(item.childCount == 2 && (alturaDe(190f) || emGrade != null))) return
+        val s = r.layout["secoes"].obj()?.get(if (deCanal) "aoVivo" else secao).obj() ?: return
+        fun dp(v: Double) = (v * d).toInt()
         val modo = s["modo"] as? String
-        val k = when (s["tamanho"]) { "pequeno" -> 0.75f; "grande" -> 1.3f; else -> 1f }
-        val (w, h) = when (s["formato"]) {
-            "paisagem" -> 220f * k to 124f * k
-            "quadrado", "circulo" -> 136f * k to 136f * k
-            else -> 136f * k to 190f * k
-        }
-        val lp = item.layoutParams ?: return
-        if (modo == "lista" || modo == "compacto") {
+        val lp = item.layoutParams as? ViewGroup.MarginLayoutParams ?: return
+        if (!deCanal && (modo == "lista" || modo == "compacto")) {
             item.orientation = LinearLayout.HORIZONTAL
             item.gravity = android.view.Gravity.CENTER_VERTICAL
-            lp.width = if (item.parent is RecyclerView && (item.parent as RecyclerView).layoutManager is GridLayoutManager)
-                ViewGroup.LayoutParams.MATCH_PARENT else dp(320f)
-            moldura.layoutParams = LinearLayout.LayoutParams(dp(56f), dp(80f))
+            lp.width = if (emGrade != null) ViewGroup.LayoutParams.MATCH_PARENT else dp(320.0)
+            moldura.layoutParams = LinearLayout.LayoutParams(dp(56.0), dp(80.0))
             moldura.visibility = if (modo == "compacto") View.GONE else View.VISIBLE
-            nome.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12f) }
+            nome.layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(12.0) }
             nome.minLines = 1
-        } else {
-            lp.width = dp(w)
-            moldura.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(h))
+            item.layoutParams = lp
+            return
         }
-        item.layoutParams = lp
-        val cantos = (s["cantos"] as? Double)?.toFloat()
-        if (s["formato"] == "circulo" || cantos != null) {
+        val m = s["medida"].obj()?.takeIf { it["personalizada"] == true } ?: return
+        val cartao = m["cartao"].obj().orEmpty()
+        val folga = dp(6 + (cartao.d("preenchimento") ?: 0.0))
+        val margemH = m.d("espacoH")?.let { dp(it / 2) } ?: lp.leftMargin
+        val margemV = m.d("espacoV")?.let { dp(it / 2) } ?: lp.topMargin
+        lp.setMargins(margemH, margemV, margemH, margemV)
+        lp.marginStart = margemH; lp.marginEnd = margemH
+        // Na grade quem manda é a coluna; na fileira, a largura pedida (a capa de sempre tem 124 de imagem, o canal 252).
+        val largura = if (emGrade != null && lista.width > 0) (lista.width - lista.paddingLeft - lista.paddingRight) / emGrade.spanCount - margemH * 2 - folga * 2
+        else dp((if (deCanal) 156.0 else 124.0) * (m.d("fator") ?: 1.0))
+        lp.width = largura + folga * 2
+        item.setPadding(folga, folga, folga, folga)
+        moldura.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (largura / (m.d("razao") ?: 0.667)).toInt())
+        val cantos = m.d("cantos")
+        if (m["circulo"] == true || cantos != null) {
+            val raio = ((cantos ?: 0.0) * d).toFloat()
+            val redondo = m["circulo"] == true
             moldura.outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(v: View, o: Outline) {
-                    if (s["formato"] == "circulo") o.setOval(0, 0, v.width, v.height)
-                    else o.setRoundRect(0, 0, v.width, v.height, (cantos ?: 0f) * d)
+                    if (redondo) o.setOval(0, 0, v.width, v.height) else o.setRoundRect(0, 0, v.width, v.height, raio)
                 }
             }
             moldura.clipToOutline = true
         }
-        when (s["mostrarTitulo"]) {
-            "nunca" -> nome.visibility = View.GONE
+        caixa(r, cartao, ((cantos ?: 12.0) + (cartao.d("preenchimento") ?: 0.0)) * d, item)
+        titulo(m, item, moldura, nome)
+        item.layoutParams = lp
+    }
+
+    /** Uma capa do celular ([quadro] com a imagem, [textos] embaixo): mesma régua da TV, com a largura [baseDp] do app. */
+    fun capaDoCelular(c: Context, canal: Boolean, item: LinearLayout, quadro: FrameLayout, textos: List<TextView>, baseDp: Float) {
+        val r = Temas.resolvido(c, "inicio") ?: return
+        val m = r.medida(if (canal) "aoVivo" else "filmes") ?: return
+        val d = c.resources.displayMetrics.density
+        val cartao = m["cartao"].obj().orEmpty()
+        val folga = ((cartao.d("preenchimento") ?: 0.0) * d).toInt()
+        // O canal parte de um cartão deitado (fator 1,618); a tela do celular limita a 90%.
+        val largura = (baseDp * (m.d("fator") ?: 1.0) / (if (canal) 1.618 else 1.0) * d).toInt().coerceAtMost((c.resources.displayMetrics.widthPixels * 0.9).toInt())
+        val lp = item.layoutParams as ViewGroup.MarginLayoutParams
+        lp.width = largura + folga * 2
+        m.d("espacoH")?.let { val e = (it / 2 * d).toInt(); lp.marginStart = e; lp.marginEnd = e }
+        item.setPadding(folga, folga, folga, folga)
+        quadro.layoutParams = LinearLayout.LayoutParams(largura, (largura / (m.d("razao") ?: 0.667)).toInt())
+        val cantos = m.d("cantos")
+        if (m["circulo"] == true || cantos != null) quadro.outlineProvider = object : ViewOutlineProvider() {
+            override fun getOutline(v: View, o: Outline) {
+                if (m["circulo"] == true) o.setOval(0, 0, v.width, v.height) else o.setRoundRect(0, 0, v.width, v.height, ((cantos ?: 0.0) * d).toFloat())
+            }
+        }
+        caixa(r, cartao, ((cantos ?: 10.0) + (cartao.d("preenchimento") ?: 0.0)) * d, item)
+        val lado = when (m["alinharTitulo"]) { "centro" -> android.view.Gravity.CENTER_HORIZONTAL; "fim" -> android.view.Gravity.END; else -> android.view.Gravity.START }
+        textos.forEach { it.gravity = lado }
+        when (m["titulo"]) {
+            // No toque não há foco: "ao focar" fica sem título, como "nunca".
+            "nunca", "ao-focar" -> textos.forEach { it.layoutParams.height = 0 }
+            "sobre" -> {
+                val nome = textos.first()
+                item.removeView(nome); textos.drop(1).forEach { it.layoutParams.height = 0 }
+                val p = (8 * d).toInt()
+                nome.setPadding(p, p * 3, p, p); nome.setTextColor(Color.WHITE)
+                nome.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0xD9000000.toInt()))
+                quadro.addView(nome, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
+            }
+        }
+        item.setTag(R.id.temaArranjo, r)
+    }
+
+    /** Canais do celular em cartões: quantas colunas (0 = lista, o de sempre). */
+    fun canaisEmCartoes(r: TemaResolvido): Int {
+        val s = r.layout["secoes"].obj()?.get("aoVivo").obj() ?: return 0
+        if (s["modo"] != "cartoes") return 0
+        return s["medida"].obj()?.d("colunas")?.toInt()?.takeIf { it > 0 }?.coerceAtMost(4) ?: 3
+    }
+
+    /** A linha de um canal vira cartão: logo em cima, nome embaixo e a estrela no canto do logo. */
+    fun canalEmCartao(c: Context, linha: LinearLayout, logo: FrameLayout, textos: LinearLayout) {
+        val r = Temas.resolvido(c, "inicio") ?: return
+        val m = r.layout["secoes"].obj()?.get("aoVivo").obj()?.get("medida").obj() ?: return
+        val d = c.resources.displayMetrics.density
+        fun dp(v: Double) = (v * d).toInt()
+        val cartao = m["cartao"].obj().orEmpty()
+        val folga = dp(6 + (cartao.d("preenchimento") ?: 0.0))
+        linha.orientation = LinearLayout.VERTICAL
+        linha.setPadding(folga, folga, folga, folga)
+        (linha.layoutParams as ViewGroup.MarginLayoutParams).let { lp ->
+            val h = dp((m.d("espacoH") ?: 8.0) / 2); val v = dp((m.d("espacoV") ?: 8.0) / 2)
+            lp.setMargins(h, v, h, v); lp.marginStart = h; lp.marginEnd = h
+        }
+        val razao = m.d("razao") ?: 1.778
+        logo.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(70.0))
+        // A altura sai da largura da coluna, que só existe depois de medir.
+        logo.addOnLayoutChangeListener { v, e, _, dir, _, _, _, _, _ ->
+            val alvo = ((dir - e) / razao).toInt()
+            if (alvo > 0 && v.layoutParams.height != alvo) v.post { v.layoutParams = v.layoutParams.apply { height = alvo } }
+        }
+        val cantos = m.d("cantos")
+        if (m["circulo"] == true || cantos != null) {
+            logo.outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) {
+                    if (m["circulo"] == true) o.setOval(0, 0, v.width, v.height) else o.setRoundRect(0, 0, v.width, v.height, ((cantos ?: 0.0) * d).toFloat())
+                }
+            }
+            logo.clipToOutline = true
+        }
+        textos.setPadding(0, dp(6.0), 0, 0)
+        textos.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        // Transmitir continua no toque longo e no player; a estrela vai para cima do logo.
+        linha.findViewWithTag<View>("tv")?.layoutParams = LinearLayout.LayoutParams(0, 0)
+        linha.findViewWithTag<View>("estrela")?.let { e ->
+            linha.removeView(e)
+            logo.addView(e, FrameLayout.LayoutParams(dp(38.0), dp(38.0), android.view.Gravity.TOP or android.view.Gravity.END))
+        }
+        if (m["titulo"] == "nunca") textos.layoutParams.height = 0
+        caixa(r, cartao, ((cantos ?: 12.0) + (cartao.d("preenchimento") ?: 0.0)) * d, linha)
+    }
+
+    /** Fundo, borda e sombra do cartão; focado, a borda vira a de foco do tema. */
+    private fun caixa(r: TemaResolvido, c: Map<String, Any?>, raio: Double, item: LinearLayout) {
+        val d = item.resources.displayMetrics.density
+        val fundo = c["fundo"]
+        val largura = c["borda"].obj()?.d("largura") ?: 0.0
+        val cor = (c["borda"].obj()?.get("cor") as? String)?.let { Cores.argb(it) } ?: Color.TRANSPARENT
+        if (fundo != null || largura > 0) {
+            fun forma(focado: Boolean) = GradientDrawable().apply {
+                cornerRadius = raio.toFloat()
+                when (fundo) {
+                    is String -> setColor(Cores.argb(fundo))
+                    is Gradiente -> { colors = fundo.cores.map { Cores.argb(it) }.toIntArray(); orientation = LugarDoMenu.orientacao(fundo.angulo) }
+                }
+                if (focado) setStroke((3 * d).toInt(), r.argb("foco") ?: Color.WHITE)
+                else if (largura > 0) setStroke((largura * d).toInt().coerceAtLeast(1), cor)
+            }
+            val margens = intArrayOf(item.paddingLeft, item.paddingTop, item.paddingRight, item.paddingBottom)
+            item.background = StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), forma(true)); addState(intArrayOf(), forma(false))
+            }
+            item.setPadding(margens[0], margens[1], margens[2], margens[3])
+        }
+        (c["sombra"] as? String)?.let { item.elevation = when (it) { "leve" -> 2f; "media" -> 6f; "forte" -> 12f; else -> 0f } * d }
+    }
+
+    private fun titulo(m: Map<String, Any?>, item: LinearLayout, moldura: FrameLayout, nome: TextView) {
+        val d = item.resources.displayMetrics.density
+        val sub = item.findViewById<TextView>(R.id.capaSub)
+        val lado = when (m["alinharTitulo"]) { "centro" -> android.view.Gravity.CENTER_HORIZONTAL; "fim" -> android.view.Gravity.END; else -> android.view.Gravity.START }
+        nome.gravity = lado; sub?.gravity = lado
+        when (m["titulo"]) {
+            // Largura zero em vez de sumir: a tela mexe na visibilidade do nome quando quer.
+            "nunca" -> { nome.layoutParams.height = 0; sub?.layoutParams?.height = 0 }
             "ao-focar" -> {
-                nome.alpha = if (item.isFocused) 1f else 0f
+                val partes = listOfNotNull(nome, sub)
+                partes.forEach { it.alpha = if (item.isFocused) 1f else 0f }
                 val antes = item.onFocusChangeListener
-                item.setOnFocusChangeListener { v, f -> antes?.onFocusChange(v, f); nome.alpha = if (f) 1f else 0f }
+                item.setOnFocusChangeListener { v, f -> antes?.onFocusChange(v, f); partes.forEach { it.alpha = if (f) 1f else 0f } }
+            }
+            "sobre" -> {
+                item.removeView(nome); sub?.layoutParams?.height = 0
+                nome.minLines = 1; nome.setTextColor(Color.WHITE)
+                val p = (8 * d).toInt()
+                nome.setPadding(p, p * 3, p, p)
+                nome.background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(0x00000000, 0xD9000000.toInt()))
+                moldura.addView(nome, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, android.view.Gravity.BOTTOM))
+                moldura.findViewById<View>(R.id.capaProgresso)?.bringToFront()
             }
         }
     }
 
-    /** Grade do catálogo: colunas pedidas, ou uma só no modo lista. */
+    /** Quantas colunas a grade de [secao] tem numa área de [larguraPx]; null = as de sempre. */
+    fun colunas(r: TemaResolvido, secao: String, larguraPx: Int, densidade: Float): Int? {
+        val s = r.layout["secoes"].obj()?.get(secao).obj() ?: return null
+        if (s["modo"] == "lista") return 1
+        if (s["modo"] == "compacto") return 2
+        val m = r.medida(secao) ?: return null
+        m.d("colunas")?.toInt()?.takeIf { it > 0 }?.let { return it }
+        if (larguraPx <= 0) return null
+        val cartao = 136 * (m.d("fator") ?: 1.0) + (m.d("espacoH") ?: 16.0) + 2 * (m["cartao"].obj()?.d("preenchimento") ?: 0.0)
+        return (larguraPx / (cartao * densidade)).toInt().coerceIn(1, 10)
+    }
+
+    /** Grade do catálogo com as colunas do tema. */
     fun grade(r: TemaResolvido, secao: String, lista: RecyclerView) {
-        val s = r.layout["secoes"].obj()?.get(secao).obj() ?: return
         val g = lista.layoutManager as? GridLayoutManager ?: return
-        if (padrao(s)) return
-        val quantas = when {
-            s["modo"] == "lista" -> 1
-            s["modo"] == "compacto" -> 2
-            s["colunas"] != null -> (s["colunas"] as Double).toInt()
-            s["formato"] == "paisagem" -> maxOf(2, lista.width / (240 * lista.resources.displayMetrics.density).toInt())
-            s["tamanho"] == "grande" -> 4
-            s["tamanho"] == "pequeno" -> 8
-            else -> return
-        }
-        if (quantas in 1..10 && g.spanCount != quantas) g.spanCount = quantas
+        if (lista.getTag(R.id.temaArranjo) == "canais") return
+        val quantas = colunas(r, secao, lista.width - lista.paddingLeft - lista.paddingRight, lista.resources.displayMetrics.density) ?: return
+        if (g.spanCount == quantas) return
+        g.spanCount = quantas
+        // Cartões já medidos para outra coluna: nascem de novo.
+        val a = lista.adapter
+        lista.recycledViewPool.clear(); lista.adapter = null; lista.adapter = a
     }
 
     // ---------------------------------------------------------------- vidro

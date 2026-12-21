@@ -217,12 +217,29 @@ object Validador {
             checar("texto", "superficie", 4.5, "Texto pouco legível nos cartões")
             checar("primariaTexto", "primaria", 4.5, "Texto dos botões pouco legível")
             checar("foco", "fundo", 3.0, "Foco pouco visível")
+            fun legivel(nome: String, texto: String, sobre: Any?, min: Double, msg: String) {
+                val v = Cores.piorContraste(texto, sobre ?: return, base)
+                if (v < min && vistos.add("$nome/$texto/$sobre")) {
+                    erro("CONTRASTE", "$msg ($onde): contraste ${"%.1f".format(java.util.Locale.ROOT, v)}:1, mínimo ${Json.numero(min)}:1", nome)
+                }
+            }
+            for ((nome, b) in r.barras) {
+                val tempo = b["tempo"].obj()!!
+                if (tempo["posicao"] != "escondido") legivel("barras.$nome.tempo.cor", tempo["cor"] as String,
+                    b["painel"].obj()?.get("cor") ?: c["fundo"], 3.0, "Tempo da barra de progresso pouco legível")
+            }
+            r.disposicao?.get("fundo")?.let { f -> (c["texto"] as? String)?.let { legivel("layout.menu.fundo", it, f, 4.5, "Nomes do menu pouco legíveis") } }
             val escala = r.foco["escala"].num() ?: 1.0
             val borda = r.foco["borda"].obj()?.get("largura").num() ?: 0.0
             val brilho = r.foco["brilho"].obj()?.get("intensidade").num() ?: 0.0
             if (!(borda >= 2 || escala >= 1.05 || brilho >= 0.4)) {
                 erro("FOCO_INVISIVEL", "Foco invisível ($onde): use borda ≥ 2, escala ≥ 1,05 ou brilho ≥ 0,4", onde)
             }
+        }
+
+        // `posicao` é do formato antigo: nunca mudou o menu de lugar.
+        tema["layout"].obj()?.get("menu").obj()?.let {
+            if ("posicao" in it && "lugar" !in it) aviso("MENU_POSICAO", "layout.menu.posicao não muda nada; para mudar o menu de lugar use layout.menu.lugar", "layout.menu.posicao")
         }
 
         // Partículas, piscar, vídeo

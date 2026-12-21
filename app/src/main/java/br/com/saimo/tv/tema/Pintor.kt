@@ -175,7 +175,7 @@ object Pintor {
             pintarTela(a, Pintura(r, a), conteudo)
             return
         }
-        val p = Pintura(r, a).also { it.secao = Arranjo.secaoDe(a) }
+        val p = Pintura(r, a).also { it.secao = Arranjo.secaoDe(a, r) }
         val raiz = (0 until conteudo.childCount).map { conteudo.getChildAt(it) }.firstOrNull { it.tag != TAG_ATRAS && it.tag != TAG_FRENTE && it.tag != TAG_ACUMULO && it.tag != TAG_VIDEO }
         val player = tela == "player"
 
@@ -365,7 +365,7 @@ object Pintor {
         if (v.id == R.id.menuGlobalAbas && v is android.widget.LinearLayout) {
             Arranjo.menu(p.c, p.r, v)
             (v.parent?.parent as? View)?.takeIf { it.getTag(R.id.temaArranjo) == null }?.let {
-                if (p.r.materiais["menu"]?.tipo != "liso") { Arranjo.material(p.r, "menu", it); it.setTag(R.id.temaArranjo, p.r) }
+                if (p.r.materiais["menu"]?.tipo != "liso" && p.r.disposicao?.get("fundo") == null) { Arranjo.material(p.r, "menu", it); it.setTag(R.id.temaArranjo, p.r) }
             }
         }
         if (v.id == R.id.capaNome) (v.parent as? android.widget.LinearLayout)?.let { Arranjo.capa(p.r, p.secao, it) }
@@ -455,13 +455,18 @@ object Pintor {
                 }
             }
             is ProgressBar -> {
+                BarraDoTema.aplicar(p.r, v)
                 val t = v.progressTintList
                 if (t != null && !t.isStateful && t.defaultColor != m[3] && FUNDO[t.defaultColor] == "primaria") {
                     p.cor("progresso")?.let { v.progressTintList = ColorStateList.valueOf(it); m[3] = it }
                 }
             }
         }
-        if (v is ViewGroup) for (i in 0 until v.childCount) percorrer(v.getChildAt(i), p, lw, lh, fundoLivre)
+        if (v is ViewGroup) {
+            // O próprio tema pode tirar ou mudar filhos de lugar no caminho (nome sobre a capa, tempo embaixo da barra).
+            var i = 0
+            while (i < v.childCount) { v.getChildAt(i)?.let { percorrer(it, p, lw, lh, fundoLivre) }; i++ }
+        }
     }
 
     private fun corDe(d: Drawable?): Int? = when (d) {

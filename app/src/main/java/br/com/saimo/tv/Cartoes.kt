@@ -66,14 +66,17 @@ object Cartoes {
         // Grade (várias colunas): só as pontas; o resto a busca do sistema resolve.
         if (gerente is androidx.recyclerview.widget.GridLayoutManager ||
             (gerente as? androidx.recyclerview.widget.LinearLayoutManager)?.orientation != RecyclerView.HORIZONTAL) {
-            return (codigo == KeyEvent.KEYCODE_DPAD_RIGHT && posicao == total - 1) ||
+            val ponta = (codigo == KeyEvent.KEYCODE_DPAD_RIGHT && posicao == total - 1) ||
                 (codigo == KeyEvent.KEYCODE_DPAD_LEFT && posicao == 0)
+            if (ponta) MenuGlobal.irDaPonta(holder.itemView, codigo)
+            return ponta
         }
         // Fileira: anda ela mesma. Segurando a seta, o próximo cartão ainda
         // não existe na tela, a busca do sistema não acha "algo à direita"
         // dentro da fileira e o foco pulava para a de cima ou a de baixo.
         val alvo = posicao + if (codigo == KeyEvent.KEYCODE_DPAD_RIGHT) 1 else -1
-        if (alvo < 0 || alvo >= total) return true
+        // Menu do lado (tema): da ponta da fileira a seta chega nele.
+        if (alvo < 0 || alvo >= total) { MenuGlobal.irDaPonta(holder.itemView, codigo); return true }
         val pronto = lista.findViewHolderForAdapterPosition(alvo)?.itemView
         if (pronto != null) {
             pronto.requestFocus()

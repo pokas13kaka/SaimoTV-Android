@@ -275,7 +275,9 @@ class CelularActivity : AppCompatActivity() {
 
         val miolo = FrameLayout(this)
         lista = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(context)
+            // Tema com canais em cartões: grade em vez de lista (com as colunas dos canais, não as das capas).
+            setTag(R.id.temaArranjo, "canais")
+            layoutManager = colunasDeCanais.let { if (it > 0) androidx.recyclerview.widget.GridLayoutManager(context, it) else LinearLayoutManager(context) }
             adapter = canais
             clipToPadding = false
             setPadding(0, 0, 0, Ui.dp(context, 16f))
@@ -317,11 +319,17 @@ class CelularActivity : AppCompatActivity() {
             insets
         }
         conteudo = FrameLayout(this)
-        raiz.addView(conteudo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        // Tema: as abas podem ir para outra beirada, soltas ou em pé.
+        val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(this)
+        val emPe = lugar?.vertical == true
+        val escala = lugar?.escala ?: 1f
+        if (lugar == null) raiz.addView(conteudo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         barraAbas = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Ui.CARTAO)
-            setPadding(0, Ui.dp(context, 6f), 0, Ui.dp(context, 6f))
+            orientation = if (emPe) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            if (lugar?.temFundo == true) background = lugar.fundo() else setBackgroundColor(Ui.CARTAO)
+            if (emPe && lugar?.flutuante != true) gravity = lugar!!.gravidade()
+            val folga = if (lugar?.flutuante == true) Ui.dp(context, 8f) else 0
+            setPadding(if (emPe) Ui.dp(context, 4f) else folga, Ui.dp(context, 6f), if (emPe) Ui.dp(context, 4f) else folga, Ui.dp(context, 6f))
         }
         listOf(
             R.drawable.ic_live_tv to R.string.celular_aba_tv,
@@ -335,19 +343,26 @@ class CelularActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 Ui.tocavel(this)
                 setOnClickListener { trocarAba(i) }
-                addView(ImageView(context).apply { tag = "icone"; setImageResource(icone) },
-                    LinearLayout.LayoutParams(Ui.dp(context, 24f), Ui.dp(context, 24f)))
-                addView(Ui.texto(context, 11f).apply { tag = "nome"; text = getString(nome); gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 2f), 0, 0) })
-            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                addView(ImageView(context).apply { tag = "icone"; setImageResource(icone); if (lugar?.estilo == "texto") visibility = View.GONE },
+                    LinearLayout.LayoutParams(Ui.dp(context, 24f * escala), Ui.dp(context, 24f * escala)))
+                addView(Ui.texto(context, 11f * escala).apply { tag = "nome"; text = getString(nome); if (lugar?.estilo == "icones") visibility = View.GONE; gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 2f), 0, 0) })
+                if (lugar != null) contentDescription = getString(nome)
+                if (emPe) setPadding(0, Ui.dp(context, 8f), 0, Ui.dp(context, 8f))
+                if (lugar != null) minimumHeight = Ui.dp(context, 44f) // dedo acerta mesmo só com texto ou no tamanho pequeno
+            }, when {
+                emPe -> LinearLayout.LayoutParams(Ui.dp(this, 62f * escala), ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = lugar!!.espacamento }
+                lugar?.flutuante == true -> LinearLayout.LayoutParams(Ui.dp(this, minOf(66f * escala, (resources.configuration.screenWidthDp - 56f) / 5)), ViewGroup.LayoutParams.WRAP_CONTENT)
+                else -> LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            })
         }
-        raiz.addView(barraAbas)
+        if (lugar == null) raiz.addView(barraAbas) else lugar.montar(raiz, barraAbas, conteudo)
         trocarAba(0)
         // O botão do controle da TV flutua sobre as abas enquanto há TV conectada.
         val camada = FrameLayout(this)
         camada.addView(raiz)
         botaoControle = BotaoControle(this)
         camada.addView(botaoControle, FrameLayout.LayoutParams(Ui.dp(this, 58f), Ui.dp(this, 58f), Gravity.BOTTOM or Gravity.END).apply {
-            rightMargin = Ui.dp(this@CelularActivity, 18f); bottomMargin = Ui.dp(this@CelularActivity, 96f)
+            rightMargin = Ui.dp(this@CelularActivity, if (lugar?.beirada == "direita") 96f else 18f); bottomMargin = Ui.dp(this@CelularActivity, 96f)
         })
         return camada
     }
@@ -504,6 +519,11 @@ class CelularActivity : AppCompatActivity() {
 
     // ---------- canais ----------
 
+    /** Colunas de canais que o tema pede (`aoVivo` em cartões); 0 = lista. */
+    private val colunasDeCanais by lazy {
+        br.com.saimo.tv.tema.Temas.resolvido(this, "inicio")?.let { br.com.saimo.tv.tema.Arranjo.canaisEmCartoes(it) } ?: 0
+    }
+
     private inner class CanaisAdapter : RecyclerView.Adapter<CanaisAdapter.Holder>() {
         var itens: List<Channel> = emptyList()
 
@@ -565,6 +585,7 @@ class CelularActivity : AppCompatActivity() {
                 val p = Ui.dp(c, 10f); setPadding(p, p, p, p)
                 Ui.tocavel(this)
             }, LinearLayout.LayoutParams(Ui.dp(c, 44f), Ui.dp(c, 44f)))
+            if (colunasDeCanais > 0) br.com.saimo.tv.tema.Arranjo.canalEmCartao(c, linha, caixaLogo, textos)
             return Holder(linha)
         }
 

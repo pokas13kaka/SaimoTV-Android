@@ -52,6 +52,12 @@ class TemaParidadeTest {
             else -> c
         }
 
+        private fun t(v: Any?): String = when (v) {
+            null -> "-"; is Double -> Json.numero(v); is Gradiente -> v.cores.joinToString(">"); else -> v.toString()
+        }
+        private fun Map<*, *>.em(vararg k: String): Any? = k.fold(this as Any?) { o, x -> (o as? Map<*, *>)?.get(x) }
+        private fun junta(m: Map<*, *>, vararg k: String) = k.joinToString("/") { t(m.em(*it.split(".").toTypedArray())) }
+
         /** O mesmo resumo de saimo-tema/src/resumo.ts. */
         fun resumo(r: TemaResolvido): Any? {
             val secoes = (r.layout["secoes"] as Map<*, *>).entries.associate { it.key.toString() to (it.value as Map<*, *>)["modo"].toString() }
@@ -63,6 +69,22 @@ class TemaParidadeTest {
                 "fundo" to linkedMapOf("imagem" to r.fundo["imagem"], "video" to r.fundo["video"], "escurecer" to r.fundo["escurecer"], "movimento" to r.fundo["movimento"]),
                 "secoes" to secoes,
                 "menu" to (r.layout["menu"] as Map<*, *>)["posicao"],
+                "medidas" to (r.layout["secoes"] as Map<*, *>).entries.associate { (k, v) ->
+                    k.toString() to junta((v as Map<*, *>)["medida"] as Map<*, *>, "personalizada", "razao", "fator", "colunas", "espacoH", "espacoV", "cantos",
+                        "circulo", "titulo", "alinharTitulo", "cartao.fundo", "cartao.borda.largura", "cartao.borda.cor", "cartao.preenchimento", "cartao.sombra")
+                },
+                "disposicao" to r.disposicao?.let {
+                    junta(it, "lugar", "beirada", "eixo", "flutuante", "alinhamento", "margem", "espacamento", "cantos", "escala", "estilo", "fundo", "borda.largura", "borda.cor")
+                },
+                "barras" to r.barras.mapValues { (_, b) ->
+                    junta(b, "personalizada", "altura", "alturaFoco", "cantos", "trilho", "carregado", "preenchimento", "imagemModo", "borda.largura",
+                        "brilho.raio", "brilho.intensidade", "animacao", "marcador.formato", "marcador.tamanho", "marcador.cor", "marcador.girar",
+                        "tempo.posicao", "tempo.cor", "tempo.tamanho", "tempo.formato", "espaco.margemLateral", "espaco.margemInferior", "espaco.distanciaTempo",
+                        "painel.cor", "painel.cantos", "painel.preenchimento", "ponta.efeito", "ponta.quantidade") + "/" +
+                        (b["acompanhantes"] as List<*>).joinToString("+") { a ->
+                            listOf("imagem", "tamanho", "ancora", "deslocamentoX", "deslocamentoY", "balancar").joinToString(":") { t((a as Map<*, *>)[it]) }
+                        } + "/" + junta(b, "selo.forma", "selo.cor", "selo.pulsar")
+                },
                 "materiais" to r.materiais.mapValues { "${it.value.tipo}/${it.value.modo}" },
                 "efeitosFundo" to r.efeitosFundo.map { "${it.efeito}:${it.quantidade}" },
                 "efeitosBotao" to r.efeitosBotao.map { "${it.efeito}:${it.gatilho}:${it.botoes.joinToString("+")}" },

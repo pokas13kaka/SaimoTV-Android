@@ -114,6 +114,7 @@ internal class CapasAdapter(
             setPadding(0, Ui.dp(c, 6f), 0, 0)
         })
         coluna.addView(Ui.texto(c, 11f, Ui.SECUNDARIO).apply { tag = "det"; isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END })
+        br.com.saimo.tv.tema.Arranjo.capaDoCelular(c, logo, coluna, quadro, listOf(coluna.findViewWithTag("tit"), coluna.findViewWithTag("det")), if (logo) larguraDp * 1.05f else larguraDp)
         return Holder(coluna)
     }
 

@@ -46,7 +46,7 @@ internal object Padrao {
     val LAYOUT = linkedMapOf<String, Any?>(
         "formaPadrao" to linkedMapOf("cantos" to 12.0, "borda" to linkedMapOf("largura" to 0.0, "cor" to "@borda"), "sombra" to "leve", "espacamento" to 12.0),
         "secoes" to linkedMapOf<String, Any?>(
-            "aoVivo" to secao("modo" to "lista"),
+            "aoVivo" to secao("modo" to "lista", "formato" to "paisagem"),
             "filmes" to secao("modo" to "cartoes", "formato" to "poster", "tamanho" to "medio"),
             "series" to secao("modo" to "cartoes", "formato" to "poster", "tamanho" to "medio"),
             "radios" to secao("modo" to "cartoes", "formato" to "quadrado", "tamanho" to "pequeno"),
@@ -59,6 +59,13 @@ internal object Padrao {
     )
     val FOCO = linkedMapOf<String, Any?>("escala" to 1.06, "borda" to linkedMapOf("largura" to 2.0, "cor" to "@foco"),
         "brilho" to linkedMapOf("cor" to "@primaria", "raio" to 0.0, "intensidade" to 0.0), "animacao" to "nenhuma", "elevar" to true)
+    val BARRAS = linkedMapOf<String, Any?>(
+        "padrao" to linkedMapOf("altura" to 6.0, "cantos" to "redondo", "trilho" to "@progressoFundo", "carregado" to "#FFFFFF33",
+            "preenchimento" to "@progresso", "animacao" to "nenhuma",
+            "marcador" to linkedMapOf("formato" to "circulo", "tamanho" to 14.0, "cor" to "#FFFFFF"),
+            "tempo" to linkedMapOf("posicao" to "abaixo", "cor" to "@textoSecundario", "tamanho" to 12.0, "formato" to "relogio", "fonte" to "texto")),
+        "aoVivo" to linkedMapOf("selo" to linkedMapOf("forma" to "pilula", "cor" to "#E53935", "pulsar" to false)),
+    )
     val ANIMACOES = linkedMapOf<String, Any?>("velocidade" to 1.0, "transicaoTela" to "esmaecer", "entradaCartoes" to "nenhuma", "curva" to "suave")
     val SONS = linkedMapOf<String, Any?>("volume" to 0.5)
     val CONTROLE = linkedMapOf<String, Any?>("estilo" to "redondo", "tamanhoBotoes" to "medio", "direcional" to "anel",
@@ -126,7 +133,7 @@ data class Contexto(
             efeitosBotao = app != "roku", fatorParticulas = if (tvAntiga) 0.5 else 1.0,
             brilhoParticula = !tvAntiga && app != "roku", transicoes = app !in setOf("windows", "linux", "roku"),
             focoAnimado = app != "roku", sombra = app != "roku", gradienteAoVivo = app != "roku",
-            movimentoReto = app == "roku",
+            movimentoReto = app == "roku", barraRica = app != "roku",
         )
     }
 }
@@ -143,4 +150,5 @@ data class Capacidades(
     val sombra: Boolean,
     val gradienteAoVivo: Boolean,
     val movimentoReto: Boolean,
+    val barraRica: Boolean,
 )

@@ -40,10 +40,22 @@ object MenuGlobal {
         // Acessibilidade: o menu cresce junto com o texto (até 1,45x) e, ampliado, as abas ficam só com texto para sobrar espaço.
         val k = TamanhoDaTela.escalas[TamanhoDaTela.nivel(tela)].coerceAtLeast(1f)
         val ampliado = k > 1f
+        // Tema que põe o menu em outro lugar (embaixo, dos lados, solto num canto).
+        val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(tela)
+        val emPe = lugar?.vertical == true
+        val t = k * (lugar?.escala ?: 1f)
         val barra = LinearLayout(tela).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding((40 * d).toInt(), (18 * d).toInt(), (40 * d).toInt(), (4 * d).toInt())
+            orientation = if (emPe) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            gravity = if (emPe) Gravity.CENTER_HORIZONTAL else Gravity.CENTER_VERTICAL
+            fun margens(e: Int, c: Int, r: Int, b: Int) = setPadding((e * d).toInt(), (c * d).toInt(), (r * d).toInt(), (b * d).toInt())
+            when {
+                lugar == null -> margens(40, 18, 40, 4)
+                emPe -> if (lugar.flutuante) margens(8, 12, 8, 12) else margens(10, 22, 10, 16)
+                lugar.flutuante -> margens(14, 6, 14, 6)
+                lugar.beirada == "topo" -> margens(40, 16, 40, 6)
+                else -> margens(40, 6, 40, 14)
+            }
+            lugar?.fundo()?.let { background = it }
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         // O perfil ativo no lugar do ícone do app: o avatar leva à troca de perfil.
@@ -58,7 +70,9 @@ object MenuGlobal {
                     cornerRadius = 9 * d; setStroke((2 * d).toInt(), android.graphics.Color.WHITE)
                 })
             }
-            layoutParams = LinearLayout.LayoutParams((32 * k * d).toInt(), (32 * k * d).toInt()).apply { marginEnd = (6 * d).toInt() }
+            layoutParams = LinearLayout.LayoutParams((32 * k * d).toInt(), (32 * k * d).toInt()).apply {
+                if (emPe) bottomMargin = (8 * d).toInt() else marginEnd = (6 * d).toInt()
+            }
             mostrarPerfil(this)
             setOnFocusChangeListener { v, foco ->
                 v.animate().scaleX(if (foco) 1.12f else 1f).scaleY(if (foco) 1.12f else 1f).setDuration(120).start()
@@ -67,15 +81,26 @@ object MenuGlobal {
             setOnClickListener { tela.startActivity(Intent(tela, PerfisActivity::class.java)); tela.overridePendingTransition(0, 0) }
         }
         barra.addView(perfil)
-        val rolagem = HorizontalScrollView(tela).apply {
+        val rolagem: android.widget.FrameLayout = (if (emPe) android.widget.ScrollView(tela) else HorizontalScrollView(tela)).apply {
             isHorizontalScrollBarEnabled = false
+            isVerticalScrollBarEnabled = false
             clipToPadding = false
             // A rolagem em si não recebe foco — só as abas.
             isFocusable = false
             descendantFocusability = ViewGroup.FOCUS_AFTER_DESCENDANTS
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            layoutParams = if (emPe) LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, 0, 1f)
+            else LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val abas = LinearLayout(tela).apply { orientation = LinearLayout.HORIZONTAL; id = R.id.menuGlobalAbas }
+        val abas = LinearLayout(tela).apply {
+            orientation = if (emPe) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+            id = R.id.menuGlobalAbas
+            // Menu preso à beirada: as abas se alinham dentro dele.
+            if (lugar != null && !lugar.flutuante) {
+                gravity = lugar.gravidade()
+                (rolagem as? android.widget.ScrollView)?.isFillViewport = true
+                (rolagem as? HorizontalScrollView)?.isFillViewport = true
+            }
+        }
         rolagem.addView(abas)
         barra.addView(rolagem)
 
@@ -97,7 +122,7 @@ object MenuGlobal {
                 text = tela.getString(texto)
                 tag = aba
                 // Dez abas com a Apoie: tamanho e folga medidos para caber em 960 dp.
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f * k) // dip: segue a escala própria do menu, não o fontScale
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f * t) // dip: segue a escala própria do menu, não o fontScale
                 maxLines = 1
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
                 setTextColor(ContextCompat.getColorStateList(tela, R.color.texto_botao_ficha))
@@ -109,9 +134,16 @@ object MenuGlobal {
                 if (aba == Aba.EXTRAS) visibility = if (Unlock.unlocked) View.VISIBLE else View.GONE
                 // Eventos escondido em Ajustes > O que mostrar: a aba some.
                 if (aba == Aba.EVENTOS) visibility = if (OnDemandFiltro.eventosVisiveis(tela)) View.VISIBLE else View.GONE
-                setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = (1 * d).toInt() }
+                if (emPe) {
+                    val soIcones = lugar!!.estilo == "icones" || aba == Aba.AJUSTES
+                    setPadding((12 * d).toInt(), (6 * t * d).toInt(), (if (soIcones) 6 else 14).let { (it * d).toInt() }, (6 * t * d).toInt())
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = lugar.espacamento }
+                } else {
+                    setPadding((8 * d).toInt(), (6 * d).toInt(), (8 * d).toInt(), (6 * d).toInt())
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
+                        ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = lugar?.espacamento ?: (1 * d).toInt() }
+                }
                 when {
                     aba == Aba.AJUSTES -> Icones.so(this, icone)
                     icone != 0 && !ampliado -> Icones.inicio(this, icone)
@@ -121,9 +153,10 @@ object MenuGlobal {
                 // no fim, a busca do sistema achava algo "à direita" lá embaixo.
                 setOnKeyListener { v, codigo, evento ->
                     if (evento.action != android.view.KeyEvent.ACTION_DOWN) return@setOnKeyListener false
+                    // Menu em pé: cima e baixo andam pelas abas, os lados saem dele.
                     val passo = when (codigo) {
-                        android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
-                        android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                        if (emPe) android.view.KeyEvent.KEYCODE_DPAD_DOWN else android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                        if (emPe) android.view.KeyEvent.KEYCODE_DPAD_UP else android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
                         else -> return@setOnKeyListener false
                     }
                     var i = abas.indexOfChild(v) + passo
@@ -142,7 +175,7 @@ object MenuGlobal {
             setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 18f * k)
             setTextColor(ContextCompat.getColor(tela, R.color.text_primary))
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = (12 * d).toInt() }
+                ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (emPe) topMargin = (8 * d).toInt() else marginStart = (12 * d).toInt() }
         }
         barra.addView(relogio)
         val hora = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
@@ -164,6 +197,27 @@ object MenuGlobal {
     fun focar(barra: View?, aba: Aba) {
         val abas = barra?.findViewById<LinearLayout>(R.id.menuGlobalAbas) ?: return
         (abas.findViewWithTag<View>(aba) ?: abas.getChildAt(0))?.requestFocus()
+    }
+
+    /** A beirada em que o menu está: "topo" (a de sempre), "baixo", "esquerda" ou "direita". */
+    fun beirada(c: android.content.Context): String = br.com.saimo.tv.tema.LugarDoMenu.de(c)?.beirada ?: "topo"
+
+    /**
+     * Da ponta do conteúdo para o menu do lado: foca a aba mais próxima de [de].
+     * false se o menu não está para onde a seta [codigo] aponta.
+     */
+    fun irDaPonta(de: View, codigo: Int): Boolean {
+        val lado = when (codigo) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> "esquerda"
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> "direita"
+            else -> return false
+        }
+        val abas = de.rootView.findViewById<LinearLayout>(R.id.menuGlobalAbas) ?: return false
+        if (!abas.isShown || beirada(de.context) != lado) return false
+        val p = IntArray(2)
+        de.getLocationOnScreen(p); val meio = p[1] + de.height / 2
+        return (0 until abas.childCount).map { abas.getChildAt(it) }.filter { it.visibility == View.VISIBLE }
+            .minByOrNull { it.getLocationOnScreen(p); kotlin.math.abs(p[1] + it.height / 2 - meio) }?.requestFocus() == true
     }
 
     fun temFoco(barra: View?) = barra?.hasFocus() == true
@@ -386,7 +440,8 @@ abstract class TelaComMenu : AppCompatActivity() {
         // No celular, no lugar do menu de TV: um cabeçalho com voltar (e as barras do sistema respeitadas).
         val barra = if (celular) cabecalhoDoCelular(raiz) else MenuGlobal.criar(this, aba, { aoFocarMenu() }, aoMenuInicio)
         barraMenu = if (celular) null else barra
-        raiz.addView(barra)
+        val lugar = if (celular) null else br.com.saimo.tv.tema.LugarDoMenu.de(this)
+        if (lugar == null) raiz.addView(barra)
         // O conteúdo e, por cima, o estado vazio (escondido até alguém pedir).
         val moldura = android.widget.FrameLayout(this)
         val conteudo = layoutInflater.inflate(layoutResID, moldura, false)
@@ -407,7 +462,8 @@ abstract class TelaComMenu : AppCompatActivity() {
             Icones.inicio(this, R.drawable.ic_list)
             setOnClickListener { AddonsTela.abrir(this@TelaComMenu) }
         }
-        raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (lugar == null) raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        else lugar.montar(raiz, barra, moldura)
         super.setContentView(raiz)
         if (celular) return
         // O sistema dá o primeiro foco ao primeiro focável da tela — que seria

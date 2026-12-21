@@ -83,6 +83,11 @@ vídeo (ao vivo, filmes, séries e trailers).
 
 Guia do formato: `SaimoPlayer/docs/temas.md`. Plano: `SaimoPlayer/docs/temas-plano.md`.
 
+**Interface pelo tema**: `tema/Disposicao.kt` calcula lugar do menu e medidas dos cartões (mesma
+conta do pacote TS, conferida pelo `TemaParidadeTest`), `LugarDoMenu.kt` arruma o menu na beirada
+ou no canto, `Arranjo.kt` muda grades, fileiras e cartões (TV Box e celular) e `BarraDoTema.kt`
+desenha as barras de progresso. Sem esses campos no tema, a tela fica como sempre.
+
 ## Listas cifradas
 
 Endereço de listas que publica `c/k` é lido cifrado (AES-256-GCM), e a cópia no aparelho também fica cifrada (`Cofre.kt`). O build precisa de `../chaves/listas.json` (ou `SAIMO_CHAVES_LISTAS`), fora do Git: a chave entra em código nativo (`src/main/cpp`). Formato e limites: `SaimoCatalogos/docs/listas-cifradas.md`.
