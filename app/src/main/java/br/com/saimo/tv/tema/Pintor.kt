@@ -162,6 +162,16 @@ object Pintor {
         // tocando um) não entra neve, partículas, acúmulo, vídeo de fundo nem brilho.
         if (tela == "player" || temVideo(conteudo)) {
             tirarCamadas(conteudo, decor)
+            // Fora do player, o menu de cima continua com a neve acumulada (não fica em cima do vídeo).
+            val ac = r.acumulo
+            if (tela != "player" && ac != null && "menu" in ac.em) {
+                val acc = NeveAcumulada(a, conteudo).also {
+                    it.tag = TAG_ACUMULO; it.somenteMenu = true
+                    conteudo.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                }
+                acc.configurar(ac, ac.imagem?.let { Temas.bitmap(a, it) })
+                acc.bringToFront()
+            }
             pintarTela(a, Pintura(r, a), conteudo)
             return
         }

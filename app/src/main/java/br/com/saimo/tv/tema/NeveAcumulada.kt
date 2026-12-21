@@ -45,6 +45,8 @@ class NeveAcumulada(context: Context, private val conteudo: ViewGroup) : View(co
     private class Pilha(var altura: Float, val semente: Float)
     private val pilhas = WeakHashMap<View, Pilha>()
     private var alvos: List<View> = emptyList()
+    /** Com vídeo na tela, só o menu de cima ganha neve (nada em cima do vídeo). */
+    var somenteMenu = false
     private var ultimaBusca = 0L
 
     // Flocos pousando: x, y, velocidade, alvo
@@ -114,6 +116,7 @@ class NeveAcumulada(context: Context, private val conteudo: ViewGroup) : View(co
         fun dentroDeLista(v: View): Boolean { var p: Any? = v.parent; while (p is View) { if (p is RecyclerView) return true; p = p.parent }; return false }
         fun visitar(v: View) {
             if (achados.size >= 40 || v === this || v is Particulas || v is NeveAcumulada) return
+            if (somenteMenu && v.id != R.id.menuGlobalAbas) { if (v is ViewGroup) for (i in 0 until v.childCount) visitar(v.getChildAt(i)); return }
             if (v.parent is RecyclerView && visivel(v)) {
                 val larga = v.width > resources.displayMetrics.widthPixels * 0.5f
                 if ((larga && "linhas" in a.em) || (!larga && "cartoes" in a.em)) { achados += v; return }
