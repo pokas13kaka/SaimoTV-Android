@@ -118,7 +118,7 @@ object Validador {
                 erro("ARQUIVO_PROIBIDO", "Arquivo proibido: $nome (em $pasta/ só ${PASTAS.getValue(pasta).joinToString(", ")})", nome); continue
             }
             if (!NOME.matches(arq)) erro("ARQUIVO_NOME", "Nome inválido: $nome (só minúsculas sem acento, números, - e _)", nome)
-            if (nome !in cit && pasta != "previa" && !(arq.contains("@2x") && nome.replace("@2x", "") in cit)) {
+            if (nome !in cit && pasta != "previa" && !(arq.contains("@2x") && nome.replace("@2x", "") in cit) && !(ext == "m4a" && nome.removeSuffix(".m4a") + ".ogg" in cit)) {
                 aviso("ARQUIVO_SOBRANDO", "Arquivo não usado no tema.json: $nome", nome)
             }
             val real = Midia.tipoReal(dados)
