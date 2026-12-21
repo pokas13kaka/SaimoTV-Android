@@ -53,6 +53,9 @@ class TemasActivity : AppCompatActivity() {
     private val principal = Handler(Looper.getMainLooper())
     private lateinit var lista: LinearLayout
     private var dialogoPrevia: AlertDialog? = null
+    /** Prévias da galeria já baixadas (montar() redesenha a lista várias vezes). */
+    private val capasDaGaleria = HashMap<String, android.graphics.Bitmap>()
+
     private class Publicado(val id: String, val nome: String, val detalhe: String, val versao: String)
     /** Temas da galeria (servidor da Conta Saimo); null = ainda buscando. */
     private var galeria: List<Publicado>? = null
@@ -136,7 +139,7 @@ class TemasActivity : AppCompatActivity() {
         val instalados = Temas.instalados(this).associate { it.id to it.versao }
         for (p in galeria.orEmpty()) {
             val estado = when (instalados[p.id]) { null -> "toque para baixar"; p.versao -> "instalado"; else -> "atualização disponível" }
-            lista.addView(linha(p.nome, "${p.detalhe} · $estado", null, false) { baixar(p) })
+            lista.addView(linha(p.nome, "${p.detalhe} · $estado", null, false, capaRemota = p.id) { baixar(p) })
         }
         (lista.getChildAt(0) as? ViewGroup)?.getChildAt(0)?.requestFocus()
     }
@@ -196,7 +199,7 @@ class TemasActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun linha(titulo: String, sub: String, previa: File?, emUso: Boolean, aoSegurar: (() -> Unit)? = null, acao: () -> Unit): View {
+    private fun linha(titulo: String, sub: String, previa: File?, emUso: Boolean, aoSegurar: (() -> Unit)? = null, capaRemota: String? = null, acao: () -> Unit): View {
         val l = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -221,6 +224,26 @@ class TemasActivity : AppCompatActivity() {
                 clipToOutline = true
                 background = GradientDrawable().apply { cornerRadius = 8 * d }
             }, LinearLayout.LayoutParams((128 * d).toInt(), (72 * d).toInt()).apply { marginEnd = (16 * d).toInt() })
+        }
+        // Tema da galeria ainda não baixado: mostra a prévia (previa/capa) que o servidor guarda.
+        if (capaRemota != null) {
+            val img = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                clipToOutline = true
+                background = GradientDrawable().apply { cornerRadius = 8 * d; setColor(ContextCompat.getColor(context, R.color.surface)) }
+            }
+            l.addView(img, LinearLayout.LayoutParams((128 * d).toInt(), (72 * d).toInt()).apply { marginEnd = (16 * d).toInt() })
+            capasDaGaleria[capaRemota]?.let { img.setImageBitmap(it) } ?: Thread {
+                val bmp = runCatching {
+                    val b = pedir("/v1/temas/$capaRemota/capa", 1024 * 1024)
+                    BitmapFactory.decodeByteArray(b, 0, b.size, BitmapFactory.Options().apply { inSampleSize = 2 })
+                }.getOrNull()
+                if (bmp != null) runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    capasDaGaleria[capaRemota] = bmp
+                    img.setImageBitmap(bmp)
+                }
+            }.start()
         }
         val textos = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         textos.addView(TextView(this).apply {

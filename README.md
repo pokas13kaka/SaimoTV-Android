@@ -78,7 +78,7 @@ Tema oficial de exemplo: `SaimoPlayer/docs/temas/casos/natal-saimo/` (gerado por
 Ajustes → Sobre mostra o MAC do aparelho (cabo, depois Wi-Fi). No Android 11+ o sistema
 esconde o MAC dos apps: aparece "indisponível" com o ID do Saimo.
 
-Tela Temas lista a galeria da comunidade (baixar e instalar). Nada do tema aparece sobre
+Tela Temas lista a galeria da comunidade (baixar e instalar). Cada tema da galeria mostra a prévia antes de baixar. Nada do tema aparece sobre
 vídeo (ao vivo, filmes, séries e trailers).
 
 Guia do formato: `SaimoPlayer/docs/temas.md`. Plano: `SaimoPlayer/docs/temas-plano.md`.
