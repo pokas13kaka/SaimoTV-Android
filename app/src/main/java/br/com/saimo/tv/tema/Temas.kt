@@ -73,13 +73,14 @@ object Temas {
 
     data class Instalacao(val validacao: Validacao, val id: String?)
 
-    /** Valida e instala. Rodar fora da thread principal. */
-    fun instalar(c: Context, bytes: ByteArray): Instalacao {
+    /** Valida e instala. Rodar fora da thread principal. [esperado]: recusa o arquivo de outro tema. */
+    @Synchronized fun instalar(c: Context, bytes: ByteArray, esperado: String? = null): Instalacao {
         val contrato = Contrato.doApp(c)
         val v = Validador.validarBytes(bytes, contrato, appVersao = BuildConfig.VERSION_NAME.substringBefore('-'))
         val tema = v.tema
         if (!v.ok || tema == null || v.arquivos == null) return Instalacao(v, null)
         val id = tema["id"] as String
+        if (esperado != null && esperado != id) return Instalacao(v, null)
         val temp = File(raiz(c), ".$id.novo").apply { deleteRecursively(); mkdirs() }
         val tela = c.resources.displayMetrics.let { maxOf(it.widthPixels, it.heightPixels) to minOf(it.widthPixels, it.heightPixels) }
         for ((nome, dados) in v.arquivos) {

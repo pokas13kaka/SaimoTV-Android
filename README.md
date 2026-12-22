@@ -49,6 +49,10 @@ arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualizaç
 
 ## Temas (`.saimo`) — em construção
 
+**Atualização sozinha** (`tema/AtualizarTemas.kt`): ao abrir, ao voltar e a cada 15 min, todo tema
+instalado com `versao` maior na galeria é baixado; o que está em uso já entra na tela. Players, rádio
+e controle remoto não são refeitos; digitando ou com aviso aberto, espera.
+
 Ajustes → Aparência → **Temas**: importar um tema `.saimo`, aplicar com prévia de 15 s
 ("Manter tema"; sem confirmar volta sozinho) e apagar (segurar OK ou botão Menu).
 Tocar num `.saimo` no gerenciador de arquivos abre a mesma tela. O tema vale por perfil.

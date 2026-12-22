@@ -78,6 +78,8 @@ class CelularActivity : AppCompatActivity() {
         setContentView(montarTela())
         Favorites.load(this)
         carregar()
+        // A tela se refez (o tema se atualizou, o celular girou): volta para a mesma aba.
+        savedInstanceState?.getInt("aba", 0)?.let { if (it in 1..4) trocarAba(it) }
         // Com dois perfis ou mais: "Quem está assistindo?" (a tela do TV Box, por toque).
         if (savedInstanceState == null && br.com.saimo.tv.Perfis.deveEscolherAoAbrir()) br.com.saimo.tv.PerfisActivity.abrir(this)
         // Versão nova (arquivos.celular no versao.json): oferece ao abrir.
@@ -86,6 +88,11 @@ class CelularActivity : AppCompatActivity() {
 
     private val atualizacao by lazy {
         br.com.saimo.tv.OfertaDeAtualizacao(this) { android.widget.Toast.makeText(this, it, android.widget.Toast.LENGTH_SHORT).show() }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt("aba", abaAtual)
     }
 
     private var primeiraVez = true

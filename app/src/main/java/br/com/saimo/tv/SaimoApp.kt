@@ -56,6 +56,22 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
             abertas.toList().filter { it is TelaComMenu || it is PerfisActivity }
                 .filter { !it.isFinishing && !it.isDestroyed }.forEach { it.recreate() }
         }
+
+        private val espera = android.os.Handler(android.os.Looper.getMainLooper())
+
+        /** O tema em uso se atualizou sozinho: refaz as telas, menos as que tocam vídeo, rádio ou mandam na TV. */
+        fun recriarParaOTema() {
+            // Digitando ou com um aviso aberto, refazer a tela perderia o que está nela: espera.
+            val frente = atividadeAtual
+            if (frente != null && (frente.currentFocus is android.widget.EditText || !frente.hasWindowFocus())) {
+                espera.removeCallbacksAndMessages(null)
+                espera.postDelayed(::recriarParaOTema, 10_000)
+                return
+            }
+            abertas.toList().filter { !it.isFinishing && !it.isDestroyed }
+                .filter { it !is EscolherArquivoActivity && br.com.saimo.tv.tema.Pintor.tela(it) !in setOf("player", "radios", "controleRemoto") }
+                .forEach { it.recreate() }
+        }
     }
 
     override fun onCreate() {
@@ -75,6 +91,7 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
                 TamanhoDaTela.instalarFoco(activity)
                 Camada.instalar(activity)
                 br.com.saimo.tv.tema.Pintor.aoRetomar(activity)
+                br.com.saimo.tv.tema.AtualizarTemas.aoRetomar(activity)
                 Conta.aoVoltar()
                 Connect.notificarMudancaDeEstado()
             }
