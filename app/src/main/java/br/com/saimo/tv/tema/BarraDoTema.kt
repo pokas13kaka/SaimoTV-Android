@@ -16,10 +16,13 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.InsetDrawable
 import android.graphics.drawable.StateListDrawable
 import android.os.SystemClock
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.AlphaAnimation
+import android.view.animation.Animation
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
@@ -74,8 +77,51 @@ object BarraDoTema {
         // Marcador, figuras e faíscas passam da barra: ninguém acima recorta.
         var pai = v.parent
         repeat(4) { (pai as? ViewGroup)?.let { it.clipChildren = false; it.clipToPadding = false }; pai = pai?.parent }
-        if (v.id == R.id.playerProgresso) linhaDoPlayer(b, v)
+        if (v.id == R.id.playerProgresso) linhaDoPlayer(b, v) else cartaoDoCanal(b, v)
     }
+
+    /** Fundo do painel (cor, degradê ou imagem); null = o tema não pediu. */
+    private fun fundoDoPainel(c: Context, painel: Map<String, Any?>, contorno: Float = 0f): Drawable? {
+        val imagem = (painel["imagem"] as? String)?.let { Temas.bitmap(c, it) }
+        if (painel["cor"] == null && imagem == null) return null
+        return PainelDaBarra(painel["cor"], imagem, ((painel["cantos"].num() ?: 0.0) * c.resources.displayMetrics.density).toFloat(), contorno)
+    }
+
+    /** Ao vivo: o cartão do canal ganha o painel do tema, os horários a cor do tempo, e aparece o selo "AO VIVO". */
+    private fun cartaoDoCanal(b: Map<String, Any?>, barra: ProgressBar) {
+        val c = barra.context; val d = c.resources.displayMetrics.density
+        var cartao = barra.parent as? View ?: return
+        while (cartao.id != R.id.banner && cartao.tag != CARTAO) cartao = cartao.parent as? View ?: return
+        fundoDoPainel(c, b["painel"].obj().orEmpty())?.let { f ->
+            // Na TV a faixa vai de ponta a ponta: o painel fica solto dentro dela, sem mexer nas medidas.
+            val e = intArrayOf(cartao.paddingLeft, cartao.paddingTop, cartao.paddingRight, cartao.paddingBottom)
+            cartao.background = if (cartao.id == R.id.banner) InsetDrawable(f, (30 * d).toInt(), (46 * d).toInt(), (30 * d).toInt(), (20 * d).toInt()) else f
+            cartao.setPadding(e[0], e[1], e[2], e[3])
+        }
+        val tempo = b["tempo"].obj().orEmpty()["cor"] as? String
+        if (tempo != null) for (x in listOf(R.id.bannerTimes, R.id.bannerFalta)) cartao.findViewById<TextView>(x)?.setTextColor(Cores.argb(tempo))
+        val s = b["selo"].obj() ?: return
+        val linha = (cartao.findViewById<View>(R.id.bannerResolution)?.parent as? LinearLayout) ?: return
+        if (s["forma"] == "nenhum" || linha.findViewWithTag<View>(SELO) != null) return
+        val ponto = s["forma"] == "ponto"
+        val selo = TextView(c).apply {
+            tag = SELO
+            if (!ponto) {
+                setText(R.string.radio_ao_vivo); setTextColor(Color.WHITE); typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                textSize = if (cartao.id == R.id.banner) 15f else 10f
+                setPadding((9 * d).toInt(), (3 * d).toInt(), (9 * d).toInt(), (3 * d).toInt())
+            }
+            background = GradientDrawable().apply { cornerRadius = 99 * d; setColor(Cores.argb(s["cor"] as String)) }
+            if (s["pulsar"] == true) startAnimation(AlphaAnimation(1f, 0.45f).apply { duration = 700; repeatCount = Animation.INFINITE; repeatMode = Animation.REVERSE })
+        }
+        val lado = if (ponto) (11 * d).toInt() else ViewGroup.LayoutParams.WRAP_CONTENT
+        val onde = linha.indexOfChild(linha.findViewById(R.id.bannerResolution))
+        linha.addView(selo, onde, LinearLayout.LayoutParams(lado, lado).apply { marginStart = (6 * d).toInt() })
+    }
+
+    /** Marca do cartão do canal no app de celular. */
+    const val CARTAO = "temaCartaoDoCanal"
+    private const val SELO = "temaSelo"
 
     /** Tempo no lugar pedido, painel de fundo e margens da linha do player. */
     private fun linhaDoPlayer(b: Map<String, Any?>, barra: ProgressBar) {
@@ -108,13 +154,17 @@ object BarraDoTema {
         }
         val folga = dp(painel["preenchimento"])
         if (folga > 0) linha.setPadding(folga, folga, folga, folga)
-        val cor = painel["cor"]; val imagem = (painel["imagem"] as? String)?.let { Temas.bitmap(barra.context, it) }
-        if (cor != null || imagem != null) {
-            val raio = ((painel["cantos"].num() ?: 0.0) * d).toFloat()
-            fun forma(focado: Boolean): Drawable = PainelDaBarra(cor, imagem, raio, if (focado) 2 * d else 0f)
+        fundoDoPainel(barra.context, painel)?.let { solto ->
             linha.background = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), forma(true)); addState(intArrayOf(), forma(false))
+                addState(intArrayOf(android.R.attr.state_focused), fundoDoPainel(barra.context, painel, 2 * d)); addState(intArrayOf(), solto)
             }
+            linha.setPadding(folga, folga, folga, folga)
+        }
+        // Tela baixa (celular deitado): desce tudo um pouco, para o painel não encostar no tocar/pausar do meio.
+        if (barra.resources.configuration.screenHeightDp < 480) (linha.parent as? LinearLayout)?.let { base ->
+            base.setPadding(base.paddingLeft, base.paddingTop, base.paddingRight, (12 * d).toInt())
+            (base.getChildAt(base.childCount - 1).layoutParams as? ViewGroup.MarginLayoutParams)?.topMargin = (8 * d).toInt()
+            linha.setPadding(linha.paddingLeft, linha.paddingTop * 2 / 3, linha.paddingRight, linha.paddingBottom / 2)
         }
         linha.requestLayout()
     }
@@ -126,6 +176,8 @@ object BarraDoTema {
             when (cor) { is String -> setColor(Cores.argb(cor)); is Gradiente -> { colors = cor.cores.map { Cores.argb(it) }.toIntArray(); orientation = LugarDoMenu.orientacao(cor.angulo) } }
             if (contorno > 0) setStroke(contorno.toInt().coerceAtLeast(1), 0x99FFFFFF.toInt())
         }
+        /** Sem estado para copiar: dentro de um seletor o Android refaria um GradientDrawable comum e a imagem sumia. */
+        override fun getConstantState(): ConstantState? = null
         override fun draw(canvas: Canvas) {
             super.draw(canvas)
             val b = imagem ?: return

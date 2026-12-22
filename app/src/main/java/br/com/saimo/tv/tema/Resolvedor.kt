@@ -49,6 +49,8 @@ data class TemaResolvido(
     val efeitosFundo: List<EfeitoFundo>,
     val efeitosBotao: List<EfeitoBotao>,
     val acumulo: Acumulo?,
+    /** Enfeite das fotos do elenco (seção 12.7), ou null. */
+    val elenco: Map<String, Any?>? = null,
     val foco: Map<String, Any?>,
     val animacoes: Map<String, Any?>,
     val sons: Map<String, Any?>,
@@ -370,6 +372,13 @@ object Resolvedor {
         // Barras de progresso (ao vivo x filmes e séries)
         val bruto = m["barras"].obj().orEmpty()
         val basePadrao = misturar(Padrao.BARRAS["padrao"], bruto["padrao"])
+        val elenco = m["enfeites"].obj()?.get("elenco").obj()?.let { e ->
+            val b = e["borda"].obj().orEmpty()
+            linkedMapOf<String, Any?>("imagem" to e["imagem"] as? String, "tamanho" to corta(e["tamanho"], 0.2, 1.5, 0.7),
+                "deslocamentoX" to corta(e["deslocamentoX"], -1.0, 1.0, 0.0), "deslocamentoY" to corta(e["deslocamentoY"], -1.0, 1.0, 0.0),
+                "girar" to corta(e["girar"], -180.0, 180.0, 0.0),
+                "borda" to linkedMapOf("largura" to corta(b["largura"], 0.0, 6.0, 0.0), "cor" to Disposicao.lisa(cor(b["cor"], "@primaria"))))
+        }
         fun barra(nome: String) = Disposicao.barra(misturar(misturar(basePadrao, Padrao.BARRAS[nome]), bruto[nome]).obj()!!,
             cap.barraRica, ctx.reduzirMovimento, nome == "aoVivo", bruto["padrao"].obj() != null || bruto[nome].obj() != null, materiais.keys, compat, ::cor)
         val barras = linkedMapOf("aoVivo" to barra("aoVivo"), "filmes" to barra("filmes"))
@@ -416,7 +425,7 @@ object Resolvedor {
             base = base, app = ctx.app, tela = tela, cores = cores, fontes = fontes,
             escala = corta(tip["escala"], 0.85, 1.3, 1.0), estilos = estilos, textos = textos,
             estiloIcone = estiloIcone, icones = ic, fundo = fundo, marca = marca, layout = layout, materiais = materiais,
-            efeitosFundo = efeitosFundo, efeitosBotao = efeitosBotao, acumulo = acumulo, foco = foco, animacoes = animacoes,
+            efeitosFundo = efeitosFundo, efeitosBotao = efeitosBotao, acumulo = acumulo, elenco = elenco, foco = foco, animacoes = animacoes,
             sons = sons, controleRemoto = controleRemoto, barras = barras, compat = compat.toList(),
         )
     }

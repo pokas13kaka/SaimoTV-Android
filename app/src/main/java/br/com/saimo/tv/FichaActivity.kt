@@ -507,6 +507,7 @@ private class ElencoAdapter(
         val view = LayoutInflater.from(parent.context).inflate(R.layout.item_ator, parent, false)
         view.onFocusChangeListener = FichaActivity.crescerNoFoco
         val holder = Holder(view)
+        br.com.saimo.tv.tema.EnfeiteDoElenco.vestir(holder.foto.parent as ViewGroup, view as ViewGroup)
         view.setOnKeyListener { _, codigo, evento -> Cartoes.segurarNasPontas(holder, codigo, evento) }
         return holder
     }

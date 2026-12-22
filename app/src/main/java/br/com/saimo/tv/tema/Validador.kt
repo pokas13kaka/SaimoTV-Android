@@ -227,6 +227,9 @@ object Validador {
                 val tempo = b["tempo"].obj()!!
                 if (tempo["posicao"] != "escondido") legivel("barras.$nome.tempo.cor", tempo["cor"] as String,
                     b["painel"].obj()?.get("cor") ?: c["fundo"], 3.0, "Tempo da barra de progresso pouco legível")
+                val bt = b["botoes"].obj() ?: continue
+                for ((parte, o) in listOf("botoes" to bt, "botoes.foco" to bt["foco"].obj()!!, "botoes.principal" to bt["principal"].obj()!!))
+                    (o["icone"] as? String)?.let { legivel("barras.$nome.$parte.icone", it, o["cor"], 3.0, "Ícone dos botões do player pouco visível") }
             }
             r.disposicao?.get("fundo")?.let { f -> (c["texto"] as? String)?.let { legivel("layout.menu.fundo", it, f, 4.5, "Nomes do menu pouco legíveis") } }
             val escala = r.foco["escala"].num() ?: 1.0

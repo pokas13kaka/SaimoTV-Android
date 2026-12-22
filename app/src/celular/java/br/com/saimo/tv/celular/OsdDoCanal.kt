@@ -1,12 +1,15 @@
 package br.com.saimo.tv.celular
 
 import android.content.Context
+import android.graphics.drawable.ClipDrawable
+import android.graphics.drawable.LayerDrawable
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import br.com.saimo.tv.Categorias
 import br.com.saimo.tv.Channel
@@ -31,13 +34,19 @@ internal class OsdDoCanal(private val c: Context) {
     }
     private val nome = Ui.texto(c, 12f, negrito = true).apply { gravity = Gravity.CENTER; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
     private val categoria = pilula(Ui.SECUNDARIO, 0x12FFFFFF, 11f, borda = true)
-    private val resolucao = pilula(Ui.TEXTO, 0x26FFFFFF, 10f)
-    private val falta = Ui.texto(c, 11f, Ui.FRACO)
+    private val resolucao = pilula(Ui.TEXTO, 0x26FFFFFF, 10f).apply { id = R.id.bannerResolution }
+    private val falta = Ui.texto(c, 11f, Ui.FRACO).apply { id = R.id.bannerFalta }
     private val titulo = Ui.texto(c, 15f, negrito = true).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
-    private val horario = Ui.texto(c, 11f, Ui.FRACO)
+    private val horario = Ui.texto(c, 11f, Ui.FRACO).apply { id = R.id.bannerTimes }
     private val sinopse = Ui.texto(c, 12f, Ui.SECUNDARIO).apply { maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }
-    private val barra = FrameLayout(c).apply { background = Ui.fundo(0x1AFFFFFF, 2f, c) }
-    private val enche = View(c).apply { setBackgroundColor(Ui.ACENTO) }
+    /** O mesmo id da faixa do TV Box: é por ele que o tema acha a barra e veste o cartão. */
+    private val barra = ProgressBar(c, null, android.R.attr.progressBarStyleHorizontal).apply {
+        id = R.id.bannerProgress; max = 1000; minimumHeight = 0; setPadding(0, 0, 0, 0)
+        progressDrawable = LayerDrawable(arrayOf(Ui.fundo(0x1AFFFFFF, 2f, c), ClipDrawable(Ui.fundo(Ui.TEXTO, 2f, c), Gravity.START, ClipDrawable.HORIZONTAL))).apply {
+            setId(0, android.R.id.background); setId(1, android.R.id.progress)
+        }
+        progressTintList = Ui.tingir(Ui.ACENTO)
+    }
     private val depoisTitulo = Ui.texto(c, 11f, Ui.FRACO).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END }
     private val depoisHora = Ui.texto(c, 11f, Ui.FRACO)
     private val depois = LinearLayout(c).apply {
@@ -56,6 +65,7 @@ internal class OsdDoCanal(private val c: Context) {
 
     val vista: View = LinearLayout(c).apply {
         orientation = LinearLayout.HORIZONTAL
+        tag = br.com.saimo.tv.tema.BarraDoTema.CARTAO
         background = Ui.fundo(0xE60B0E14.toInt(), 18f, c, Ui.BORDA)
         setPadding(Ui.dp(c, 14f), Ui.dp(c, 12f), Ui.dp(c, 14f), Ui.dp(c, 12f))
         // Esquerda: logo, número, nome.
@@ -86,17 +96,7 @@ internal class OsdDoCanal(private val c: Context) {
         })
         programa.addView(sinopse, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(c, 3f) })
         programa.addView(barra, LinearLayout.LayoutParams(-1, Ui.dp(c, 3f)).apply { topMargin = Ui.dp(c, 8f) })
-        barra.addView(enche, FrameLayout.LayoutParams(0, -1))
         programa.addView(depois, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(c, 6f) })
-    }
-
-    private var larguraBarra = 0f
-    private var fracao = 0f
-
-    init {
-        barra.addOnLayoutChangeListener { v, l, _, r, _, _, _, _, _ ->
-            larguraBarra = (r - l).toFloat(); enche.layoutParams = (enche.layoutParams as FrameLayout.LayoutParams).apply { width = (larguraBarra * fracao).toInt() }
-        }
     }
 
     fun atualizar(canal: Channel, posicao: Int?, resolucaoVideo: String) {
@@ -122,8 +122,7 @@ internal class OsdDoCanal(private val c: Context) {
         horario.text = hora.format(Date(atual.start)) + " – " + hora.format(Date(atual.stop))
         val desc = atual.description?.trim().orEmpty()
         sinopse.visibility = if (desc.isEmpty()) View.GONE else View.VISIBLE; sinopse.text = desc
-        fracao = atual.progress(agora).coerceIn(0f, 1f)
-        enche.layoutParams = (enche.layoutParams as FrameLayout.LayoutParams).apply { width = (larguraBarra * fracao).toInt() }
+        barra.progress = (atual.progress(agora).coerceIn(0f, 1f) * 1000).toInt()
         val min = ((atual.stop - agora) / 60_000).toInt().coerceAtLeast(0)
         falta.text = if (min >= 60) c.getString(R.string.celular_falta_hm, min / 60, min % 60) else c.getString(R.string.celular_falta_m, min)
         val prox = nn.second

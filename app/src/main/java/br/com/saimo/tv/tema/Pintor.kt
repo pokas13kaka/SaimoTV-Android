@@ -100,13 +100,17 @@ object Pintor {
     private val TEXTO = mapOf(
         0xFFFFFFFF.toInt() to "texto", 0xFFA8B4C0.toInt() to "textoSecundario", 0x66FFFFFF to "textoDesativado",
         0xFF4FE3D0.toInt() to "primaria", 0xFFFF4D4F.toInt() to "aoVivo", 0xFF0B0E14.toInt() to "primariaTexto",
+        0xFF8E7CF4.toInt() to "primaria", 0xFF7FF0E2.toInt() to "primaria", 0xFF2BB8A6.toInt() to "primaria",
     )
     private val FUNDO = mapOf(
         0xFF0B0E14.toInt() to "fundo", 0xD90B0E14.toInt() to "superficie", 0xF00B0E14.toInt() to "superficie",
+        0xE60B0E14.toInt() to "superficie", 0xB80E131C.toInt() to "superficie", 0xD9121824.toInt() to "superficie",
+        0xFF7FF0E2.toInt() to "primaria", 0xFF2BB8A6.toInt() to "primaria", 0x2E6366F1 to "selecao", 0x616366F1 to "borda",
         0x14FFFFFF to "superficieAlta", 0xFF4FE3D0.toInt() to "primaria", 0x334FE3D0 to "selecao",
         0x664FE3D0 to "borda", 0x594FE3D0 to "borda", 0xFFFF4D4F.toInt() to "aoVivo", 0xFF0B0F2A.toInt() to "fundo",
     )
-    private val ICONE = mapOf(0xFFFFFFFF.toInt() to "texto", 0xFFA8B4C0.toInt() to "textoSecundario", 0xFF4FE3D0.toInt() to "primaria")
+    private val ICONE = mapOf(0xFFFFFFFF.toInt() to "texto", 0xFFA8B4C0.toInt() to "textoSecundario", 0xFF4FE3D0.toInt() to "primaria",
+        0xFF7FF0E2.toInt() to "primaria", 0xFF2BB8A6.toInt() to "primaria", 0xFF8E7CF4.toInt() to "primaria")
 
     private fun quaseBranco(c: Int) = (c ushr 24) > 0 && ((c shr 16) and 0xFF) >= 0xE6 && ((c shr 8) and 0xFF) >= 0xE6 && (c and 0xFF) >= 0xE6
 
@@ -359,7 +363,7 @@ object Pintor {
         (v.getTag(R.id.temaPintado) as? IntArray) ?: IntArray(6) { NADA }.also { if (v.getTag(R.id.temaPintado) == null) v.setTag(R.id.temaPintado, it) }
 
     private fun percorrer(v: View, p: Pintura, lw: Int, lh: Int, fundoLivre: Boolean) {
-        if (v is Particulas || v is NeveAcumulada || v is VideoDeFundo || v.tag == TAG_FOCO) return
+        if (v is Particulas || v is NeveAcumulada || v is VideoDeFundo || v.tag == TAG_FOCO || v.getTag(R.id.temaBotao) != null) return
         val m = marcas(v)
         // Organização pedida pelo tema (menu, capas em cartões ou lista, vidro, entrada).
         if (v.id == R.id.menuGlobalAbas && v is android.widget.LinearLayout) {
@@ -373,6 +377,7 @@ object Pintor {
             Arranjo.grade(p.r, p.secao, v)
             Arranjo.entrada(p.r, v)
         }
+        if ((v.parent as? View)?.id == R.id.playerBotoes && v.getTag(R.id.temaArranjo) !== p.r) { v.setTag(R.id.temaArranjo, p.r); Arranjo.botaoDoPlayer(p.r, v) }
         // Fundo
         v.background?.let { bg ->
             val grande = fundoLivre && lw > 0 && v.width >= lw * 0.85f && v.height >= lh * 0.85f
@@ -456,6 +461,9 @@ object Pintor {
             }
             is ProgressBar -> {
                 BarraDoTema.aplicar(p.r, v)
+                // A rodinha de carregando também é da cor do tema.
+                v.indeterminateTintList?.takeIf { v.isIndeterminate && FUNDO[it.defaultColor] == "primaria" }
+                    ?.let { p.cor("primaria")?.let { c -> v.indeterminateTintList = ColorStateList.valueOf(c) } }
                 val t = v.progressTintList
                 if (t != null && !t.isStateful && t.defaultColor != m[3] && FUNDO[t.defaultColor] == "primaria") {
                     p.cor("progresso")?.let { v.progressTintList = ColorStateList.valueOf(it); m[3] = it }
@@ -497,6 +505,10 @@ object Pintor {
                         d.orientation = orientacao(g.angulo)
                     } else p.cor(nome, atual ushr 24)?.let { d.setColor(it) }
                     mudou = true
+                }
+                // Degradê com cores do padrão (o botão redondo do celular).
+                d.colors?.takeIf { atual == null && it.any { c -> FUNDO[c] == "primaria" } }?.let { cs ->
+                    d.mutate(); d.colors = IntArray(cs.size) { i -> FUNDO[cs[i]]?.let { n -> p.cor(n, cs[i] ushr 24) } ?: cs[i] }; mudou = true
                 }
             }
             is LayerDrawable -> for (i in 0 until d.numberOfLayers) d.getDrawable(i)?.let { mudou = recolorir(it, p, emEstados) || mudou }

@@ -1,5 +1,6 @@
 package br.com.saimo.tv
 
+import br.com.saimo.tv.tema.BotoesDoTema
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -259,6 +260,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         total = findViewById(R.id.playerTotal)
         barra = findViewById(R.id.playerProgresso)
         botoes = findViewById(R.id.playerBotoes)
+        BotoesDoTema.linha(botoes)
         if (BuildConfig.FLAVOR == "celular") toques = ToquesDoPlayer(this, findViewById(R.id.playerRaiz),
             controlesAVista = { base.visibility == View.VISIBLE },
             alternarControles = { if (base.visibility == View.VISIBLE) esconderControles() else mostrarControles(focarLinha = false) },
@@ -1009,7 +1011,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             fonte = proxima
             (botoes.findViewWithTag<TextView>("fonte"))?.let { b ->
                 b.text = rotuloFonte(fonte)
-                Icones.inicio(b, R.drawable.ic_swap)
+                BotoesDoTema.texto(b, R.drawable.ic_swap)
             }
             tocarFonte(posicao, pausado = aviso.visibility == View.VISIBLE)
             return
@@ -1034,7 +1036,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                     fonte = novaPos
                     (botoes.findViewWithTag<TextView>("fonte"))?.let { b ->
                         b.text = rotuloFonte(fonte)
-                        Icones.inicio(b, R.drawable.ic_swap)
+                        BotoesDoTema.texto(b, R.drawable.ic_swap)
                     }
                     tocarFonte(posicao, pausado = aviso.visibility == View.VISIBLE)
                     return@launch
@@ -1573,9 +1575,9 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             isFocusable = true
             setPadding(dp(22), dp(10), dp(22), dp(10))
             setOnClickListener { acao(); adiarEsconder() }
-            Icones.inicio(this, icone)
             layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) }
+            BotoesDoTema.texto(this, icone, principal = marca == "pausa")
         })
     }
 
@@ -1583,7 +1585,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         (botoes.findViewWithTag<TextView>("pausa"))?.let { b ->
             val tocando = player?.playWhenReady == true
             b.text = getString(if (tocando) R.string.player_pausar else R.string.player_tocar)
-            Icones.inicio(b, if (tocando) R.drawable.ic_pause else R.drawable.ic_play)
+            BotoesDoTema.texto(b, if (tocando) R.drawable.ic_pause else R.drawable.ic_play, principal = true)
         }
         toques?.sincronizar()
     }

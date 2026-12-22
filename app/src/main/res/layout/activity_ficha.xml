@@ -11,6 +11,12 @@
     android:background="@android:color/transparent"
     android:clipChildren="false">
 
+    <!-- Imagem e degradês juntos: com o menu do tema ao lado, o grupo vai para trás dele (MenuGlobal). -->
+    <FrameLayout
+        android:id="@+id/fichaFundoGrupo"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
     <ImageView
         android:id="@+id/fichaFundo"
         android:layout_width="match_parent"
@@ -28,6 +34,7 @@
         android:layout_height="260dp"
         android:layout_gravity="bottom"
         android:background="@drawable/bg_ficha_baixo" />
+    </FrameLayout>
 
     <ScrollView
         android:id="@+id/fichaRolagem"

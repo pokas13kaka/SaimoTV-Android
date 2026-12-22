@@ -48,12 +48,13 @@ class ToquesDoPlayer(
 
     private fun circulo(alpha: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.argb(alpha, 0, 0, 0)) }
 
-    private fun botao(icone: Int, lado: Int, acao: () -> Unit) = ImageView(a).apply {
+    private fun botao(icone: Int, lado: Int, principal: Boolean = false, acao: () -> Unit) = ImageView(a).apply {
         setImageResource(icone)
         imageTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
         background = circulo(120)
         val p = dp(lado / 4)
         setPadding(p, p, p, p)
+        br.com.saimo.tv.tema.BotoesDoTema.imagem(this, icone, aoVivo = false, principal = principal)
         visibility = View.GONE
         setOnClickListener { acao() }
     }
@@ -85,7 +86,7 @@ class ToquesDoPlayer(
         }
         raiz.addView(gestos, 1, FrameLayout.LayoutParams(-1, -1))
 
-        centro = botao(R.drawable.ic_pause, 72) { alternarPausa() }
+        centro = botao(R.drawable.ic_pause, 72, principal = true) { alternarPausa() }
         raiz.addView(centro, FrameLayout.LayoutParams(dp(72), dp(72), Gravity.CENTER))
 
         cadeado = botao(R.drawable.ic_lock_open, 48) { trancar() }.also { it.contentDescription = a.getString(R.string.player_trancar) }
@@ -168,6 +169,6 @@ class ToquesDoPlayer(
         val ver = controlesAVista() && !travado
         centro.visibility = if (ver) View.VISIBLE else View.GONE
         cadeado.visibility = if (ver) View.VISIBLE else View.GONE
-        centro.setImageResource(if (tocando()) R.drawable.ic_pause else R.drawable.ic_play)
+        br.com.saimo.tv.tema.BotoesDoTema.imagem(centro, if (tocando()) R.drawable.ic_pause else R.drawable.ic_play, aoVivo = false, principal = true)
     }
 }

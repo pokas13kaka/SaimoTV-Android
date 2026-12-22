@@ -348,6 +348,7 @@ class CelularFichaActivity : AppCompatActivity() {
                 load(p.foto) { crossfade(true); transformations(CircleCropTransformation()) }
             }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
             addView(foto, LinearLayout.LayoutParams(Ui.dp(c, 68f), Ui.dp(c, 68f)))
+            br.com.saimo.tv.tema.EnfeiteDoElenco.vestir(foto, this)
             addView(Ui.texto(c, 12f).apply { text = p.nome; gravity = Gravity.CENTER; maxLines = 2; setPadding(0, Ui.dp(c, 4f), 0, 0) })
             if (p.papel.isNotBlank()) addView(Ui.texto(c, 11f, Ui.SECUNDARIO).apply { text = p.papel; gravity = Gravity.CENTER; maxLines = 1 })
         }

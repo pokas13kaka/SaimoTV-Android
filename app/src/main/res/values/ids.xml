@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="menuGlobalAbas" type="id" />
+    <item name="bannerFalta" type="id" />
     <!-- Só o layout do celular tem este botão; a TV Box só precisa do id existir. -->
     <item name="paginaFiltrar" type="id" />
     <item name="tamanhoOriginal" type="id" />
@@ -9,4 +10,5 @@
     <item name="temaVigia" type="id" />
     <item name="temaArranjo" type="id" />
     <item name="temaLogo" type="id" />
+    <item name="temaBotao" type="id" />
 </resources>

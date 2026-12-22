@@ -394,6 +394,26 @@ object Arranjo {
         v.setPadding(margem.first, margem.second, direita, baixo)
     }
 
+    /** Botões da barra do player com o material `controlesPlayer`: a pílula continua, e o foco segue preenchido (texto escuro). */
+    fun botaoDoPlayer(r: TemaResolvido, v: View) {
+        val m = r.materiais["controlesPlayer"] ?: return
+        if (m.tipo == "liso") return
+        val d = v.resources.displayMetrics.density
+        fun pilula(cor: Int, borda: Int = 0, largura: Float = 1f) = GradientDrawable().apply {
+            cornerRadius = 100 * d; setColor(cor)
+            if (borda != 0) setStroke((largura * d).toInt().coerceAtLeast(1), borda)
+        }
+        val tom = if (m.tipo == "transparente") Color.TRANSPARENT else Cores.argb(m.tom)
+        val claro = Color.argb((m.brilhoBorda * 150).toInt(), 255, 255, 255)
+        val margens = intArrayOf(v.paddingLeft, v.paddingTop, v.paddingRight, v.paddingBottom)
+        v.background = StateListDrawable().apply {
+            addState(intArrayOf(android.R.attr.state_focused), pilula(Color.WHITE))
+            addState(intArrayOf(android.R.attr.state_selected), pilula(tom, r.argb("primaria") ?: Color.WHITE, 2f))
+            addState(intArrayOf(), pilula(tom, claro))
+        }
+        v.setPadding(margens[0], margens[1], margens[2], margens[3])
+    }
+
     // ---------------------------------------------------------------- entrada
 
     fun entrada(r: TemaResolvido, lista: RecyclerView) {

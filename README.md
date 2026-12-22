@@ -72,6 +72,9 @@ Código em `app/src/main/java/br/com/saimo/tv/tema/`:
 - `TemaPeloConnect.kt`: celular manda o tema para a TV pelo Saimo Connect (a TV pergunta antes;
   confere SHA-256, valida e aplica no perfil aberto). Só TV Box e Fire OS recebem por enquanto.
 
+- `BotoesDoTema.kt` (botões dos players), `BarraDoTema.kt` (barras e cartão do canal) e
+  `EnfeiteDoElenco.kt` (gorro, coroa ou aro nas fotos do elenco): TV Box e celular usam os mesmos.
+
 Tema oficial de exemplo: `SaimoPlayer/docs/temas/casos/natal-saimo/` (gerado por
 `SaimoPlayer/scripts/temas/natal_saimo.py`).
 

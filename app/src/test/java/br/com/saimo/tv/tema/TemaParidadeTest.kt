@@ -83,8 +83,12 @@ class TemaParidadeTest {
                         "painel.cor", "painel.cantos", "painel.preenchimento", "ponta.efeito", "ponta.quantidade") + "/" +
                         (b["acompanhantes"] as List<*>).joinToString("+") { a ->
                             listOf("imagem", "tamanho", "ancora", "deslocamentoX", "deslocamentoY", "balancar").joinToString(":") { t((a as Map<*, *>)[it]) }
-                        } + "/" + junta(b, "selo.forma", "selo.cor", "selo.pulsar")
+                        } + "/" + junta(b, "selo.forma", "selo.cor", "selo.pulsar") + "/" + ((b["botoes"] as? Map<String, Any?>)?.let {
+                            junta(it, "cor", "imagem", "icone", "cantos", "tamanho", "espaco", "borda.largura", "borda.cor", "brilho.raio", "rotulo", "alinhar", "foco.cor",
+                                "foco.icone", "foco.borda.largura", "principal.cor", "principal.imagem", "principal.icone", "principal.tamanho", "principal.borda.largura",
+                                "principal.borda.cor").replace("/", "|").replace("imagens|", "imagens/") } ?: "-")
                 },
+                "elenco" to r.elenco?.let { junta(it, "imagem", "tamanho", "deslocamentoX", "deslocamentoY", "girar", "borda.largura", "borda.cor") },
                 "materiais" to r.materiais.mapValues { "${it.value.tipo}/${it.value.modo}" },
                 "efeitosFundo" to r.efeitosFundo.map { "${it.efeito}:${it.quantidade}" },
                 "efeitosBotao" to r.efeitosBotao.map { "${it.efeito}:${it.gatilho}:${it.botoes.joinToString("+")}" },

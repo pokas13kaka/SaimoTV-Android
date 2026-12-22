@@ -131,6 +131,30 @@ internal object Disposicao {
             },
             "selo" to linkedMapOf("forma" to if (aoVivo) um(sel["forma"], listOf("pilula", "ponto", "nenhum"), "pilula") else "pilula",
                 "cor" to lisa(cor(sel["cor"], "#E53935")), "pulsar" to (movimento && sel["pulsar"] == true)),
+            "botoes" to def["botoes"].obj()?.let { botoes(it, rica, cor) },
+        )
+    }
+
+    /** Botões do player (seção 13.4 do guia); null num campo = o app mantém o que já usa. */
+    private fun botoes(def: Map<String, Any?>, rica: Boolean, cor: (Any?, String) -> Any): Map<String, Any?> {
+        fun contorno(v: Any?, padrao: String = "#FFFFFF55") = v.obj().orEmpty().let {
+            linkedMapOf<String, Any?>("largura" to corta(it["largura"], 0.0, 4.0, 0.0), "cor" to lisa(cor(it["cor"], padrao))) }
+        fun solida(v: Any?) = v?.let { lisa(cor(it, "#FFFFFF")) }
+        val br = def["brilho"].obj().orEmpty(); val fo = def["foco"].obj().orEmpty(); val pr = def["principal"].obj().orEmpty()
+        val tamanho = corta(def["tamanho"], 0.7, 1.6, 1.0)
+        return linkedMapOf(
+            "cor" to def["cor"]?.let { cor(it, "#FFFFFF26") }, "imagem" to def["imagem"] as? String, "icone" to solida(def["icone"]),
+            "cantos" to when (val c = def["cantos"]) { null -> null; "reto" -> 0.0; is Number -> corta(c, 0.0, 40.0, 0.0); else -> 99.0 },
+            "tamanho" to tamanho, "espaco" to def["espaco"]?.let { corta(it, 0.0, 40.0, 12.0) }, "borda" to contorno(def["borda"]),
+            "brilho" to if (!rica) linkedMapOf<String, Any?>("cor" to "#FFFFFFFF", "raio" to 0.0, "intensidade" to 0.0)
+                else linkedMapOf<String, Any?>("cor" to lisa(cor(br["cor"], "@primaria")), "raio" to corta(br["raio"], 0.0, 30.0, 0.0), "intensidade" to corta(br["intensidade"], 0.0, 1.0, 0.0)),
+            "rotulo" to um(def["rotulo"], listOf("nunca"), "padrao"), "alinhar" to um(def["alinhar"], listOf("inicio", "centro", "fim"), "padrao"),
+            "foco" to linkedMapOf("cor" to cor(fo["cor"], "@primaria"), "icone" to lisa(cor(fo["icone"], "@primariaTexto")), "borda" to contorno(fo["borda"], "#FFFFFF")),
+            // Tocar/pausar herda o resto; com cor própria, a imagem dos outros não passa por cima dela.
+            "principal" to linkedMapOf("cor" to (pr["cor"]?.let { cor(it, "@primaria") } ?: def["cor"]?.let { cor(it, "#FFFFFF26") }),
+                "imagem" to (pr["imagem"] as? String ?: (def["imagem"] as? String).takeIf { pr["cor"] == null }),
+                "icone" to (solida(pr["icone"]) ?: solida(def["icone"])), "tamanho" to corta(pr["tamanho"], 0.7, 2.0, tamanho),
+                "borda" to contorno(pr["borda"] ?: def["borda"])),
         )
     }
 }

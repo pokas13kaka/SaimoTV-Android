@@ -282,8 +282,8 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         resolucao += Upscaling.sufixoResolucao(tam.height, tam.width)
         osd.atualizar(canal, numeroDoCanal(canal), resolucao)
         val favorito = Favorites.contains(canal.name)
-        estrela.setImageResource(if (favorito) R.drawable.ic_star else R.drawable.ic_star_outline)
         estrela.imageTintList = Ui.tingir(if (favorito) Ui.ACENTO else Ui.TEXTO)
+        br.com.saimo.tv.tema.BotoesDoTema.imagem(estrela, if (favorito) R.drawable.ic_star else R.drawable.ic_star_outline, aoVivo = true)
         fontes.visibility = if (canal.sources.size > 1) View.VISIBLE else View.GONE
     }
 
@@ -515,6 +515,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
             mostrarControles(true)
         }
         layoutParams = LinearLayout.LayoutParams(Ui.dp(context, 48f), Ui.dp(context, 48f))
+        br.com.saimo.tv.tema.BotoesDoTema.imagem(this, res, aoVivo = true)
     }
 
     companion object {

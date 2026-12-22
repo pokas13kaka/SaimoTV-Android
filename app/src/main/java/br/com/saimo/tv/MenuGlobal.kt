@@ -464,7 +464,17 @@ abstract class TelaComMenu : AppCompatActivity() {
         }
         if (lugar == null) raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         else lugar.montar(raiz, barra, moldura)
-        super.setContentView(raiz)
+        // Menu do tema numa beirada: a imagem do título em foco (e a da ficha) cobre a tela
+        // inteira, por trás dele, sem emenda entre o menu e o resto.
+        val deTras = if (lugar == null) null
+        else conteudo.findViewById<View>(R.id.inicioFundoGrupo) ?: conteudo.findViewById(R.id.fichaFundoGrupo)
+        if (deTras == null) super.setContentView(raiz)
+        else super.setContentView(android.widget.FrameLayout(this).apply {
+            (deTras.parent as ViewGroup).removeView(deTras)
+            val cheio = ViewGroup.LayoutParams.MATCH_PARENT
+            addView(deTras, android.widget.FrameLayout.LayoutParams(cheio, cheio))
+            addView(raiz, android.widget.FrameLayout.LayoutParams(cheio, cheio))
+        })
         if (celular) return
         // O sistema dá o primeiro foco ao primeiro focável da tela — que seria
         // a aba "Início". Enquanto o conteúdo não pega o foco, o menu fica de

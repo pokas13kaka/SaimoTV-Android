@@ -26,7 +26,7 @@ internal class BotaoControle(context: Context) : ImageView(context) {
         setImageResource(R.drawable.ic_cast)
         imageTintList = Ui.tingir(Ui.FUNDO)
         val p = Ui.dp(context, 15f); setPadding(p, p, p, p)
-        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF6FF0DE.toInt(), Ui.ACENTO)).apply { shape = GradientDrawable.OVAL }
+        background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(Ui.ACENTO_CLARO, Ui.ACENTO)).apply { shape = GradientDrawable.OVAL }
         elevation = Ui.dp(context, 8f).toFloat()
         contentDescription = context.getString(R.string.celular_connect_titulo)
         visibility = View.GONE
