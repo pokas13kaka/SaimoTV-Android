@@ -96,6 +96,12 @@ object Arranjo {
         }
     }
 
+    /** Ícone de menu do tema (celular) e se ele já vem colorido; null = o do app. */
+    fun iconeDoMenu(c: Context, chave: String): Pair<Drawable, Boolean>? {
+        val r = Temas.resolvido(c, "inicio") ?: return null
+        return icone(c, r, chave)?.let { it to (r.icones[chave].obj()?.get("colorido") == true) }
+    }
+
     /** Ícone do tema para [chave]: PNG próprio ou um ícone Material que vem no app. */
     private fun icone(c: Context, r: TemaResolvido, chave: String?): Drawable? {
         val v = r.icones[chave ?: return null] ?: return null

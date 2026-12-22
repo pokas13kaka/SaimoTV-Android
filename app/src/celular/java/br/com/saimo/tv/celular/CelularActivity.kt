@@ -343,7 +343,10 @@ class CelularActivity : AppCompatActivity() {
                 gravity = Gravity.CENTER
                 Ui.tocavel(this)
                 setOnClickListener { trocarAba(i) }
-                addView(ImageView(context).apply { tag = "icone"; setImageResource(icone); if (lugar?.estilo == "texto") visibility = View.GONE },
+                addView(ImageView(context).apply { tag = "icone"; setImageResource(icone)
+                    listOf("menu.aoVivo", "menu.filmes", null, "menu.favoritos", null)[i]?.let { br.com.saimo.tv.tema.Arranjo.iconeDoMenu(context, it) }
+                        ?.let { (desenho, colorido) -> setImageDrawable(desenho); if (colorido) abasColoridas += i }
+                    if (lugar?.estilo == "texto") visibility = View.GONE },
                     LinearLayout.LayoutParams(Ui.dp(context, 24f * escala), Ui.dp(context, 24f * escala)))
                 addView(Ui.texto(context, 11f * escala).apply { tag = "nome"; text = getString(nome); if (lugar?.estilo == "icones") visibility = View.GONE; gravity = Gravity.CENTER; setPadding(0, Ui.dp(context, 2f), 0, 0) })
                 if (lugar != null) contentDescription = getString(nome)
@@ -402,6 +405,9 @@ class CelularActivity : AppCompatActivity() {
         if (requestCode == 8 && grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) ConnectCliente.procurar()
     }
 
+    /** Abas com ícone colorido do tema. */
+    private val abasColoridas = mutableSetOf<Int>()
+
     private fun trocarAba(i: Int) {
         if (i == abaAtual) return
         if (abaAtual == 2) abaDownloads.aoSair()
@@ -420,7 +426,10 @@ class CelularActivity : AppCompatActivity() {
         for (j in 0 until barraAbas.childCount) {
             val aba = barraAbas.getChildAt(j)
             val cor = if (j == i) Ui.ACENTO else Ui.SECUNDARIO
-            aba.findViewWithTag<ImageView>("icone").imageTintList = Ui.tingir(cor)
+            // Ícone colorido do tema não é tingido: apaga um pouco quando a aba não está aberta.
+            aba.findViewWithTag<ImageView>("icone").run {
+                if (j in abasColoridas) { imageTintList = null; alpha = if (j == i) 1f else 0.75f } else imageTintList = Ui.tingir(cor)
+            }
             aba.findViewWithTag<TextView>("nome").setTextColor(cor)
         }
     }
