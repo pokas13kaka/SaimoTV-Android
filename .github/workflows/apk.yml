@@ -9,8 +9,12 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      - run: bash ./gradlew assembleDebug
+      - run: |
+          K=$(openssl rand -hex 32)
+          printf '{"apps":{"tvbox":{"id":"teste","chave":"%s"},"celular":{"id":"teste","chave":"%s"}}}' $K $K > listas.json
+          sed -i '/debug {/,/}/s/signingConfig = null/signingConfig = signingConfigs.getByName("debug")/' app/build.gradle.kts
+          SAIMO_CHAVES_LISTAS="$PWD/listas.json" bash ./gradlew assembleTvDebug
       - uses: actions/upload-artifact@v4
         with:
           name: apk
-          path: app/build/outputs/apk/**/*.apk
+          path: app/build/outputs/apk/tv/debug/*.apk
