@@ -29,5 +29,6 @@ object Memoria {
         Legendas.liberar()
         Pulos.liberar()
         Capas.liberar()
+        Fundos.liberar()
     }
 }

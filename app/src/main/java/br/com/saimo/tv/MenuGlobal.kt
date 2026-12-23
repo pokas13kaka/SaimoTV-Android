@@ -35,13 +35,13 @@ enum class Aba { INICIO, AO_VIVO, EVENTOS, ON_DEMAND, FAVORITOS, RADIOS, EXTRAS,
 @UnstableApi
 object MenuGlobal {
 
-    fun criar(tela: Activity, atual: Aba, aoFocar: (() -> Unit)? = null, aoInicio: (() -> Unit)? = null): View {
+    fun criar(tela: Activity, atual: Aba, aoFocar: (() -> Unit)? = null, aoInicio: (() -> Unit)? = null, emPainel: br.com.saimo.tv.tema.LugarDoMenu? = null): View {
         val d = tela.resources.displayMetrics.density
         // Acessibilidade: o menu cresce junto com o texto (até 1,45x) e, ampliado, as abas ficam só com texto para sobrar espaço.
         val k = TamanhoDaTela.escalas[TamanhoDaTela.nivel(tela)].coerceAtLeast(1f)
         val ampliado = k > 1f
         // Tema que põe o menu em outro lugar (embaixo, dos lados, solto num canto).
-        val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(tela)
+        val lugar = emPainel ?: br.com.saimo.tv.tema.LugarDoMenu.de(tela)
         val emPe = lugar?.vertical == true
         val t = k * (lugar?.escala ?: 1f)
         val barra = LinearLayout(tela).apply {
@@ -94,6 +94,7 @@ object MenuGlobal {
         val abas = LinearLayout(tela).apply {
             orientation = if (emPe) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             id = R.id.menuGlobalAbas
+            emPainel?.let { setTag(R.id.temaEstiloDoMenu, it.estilo) }
             // Menu preso à beirada: as abas se alinham dentro dele.
             if (lugar != null && !lugar.flutuante) {
                 gravity = lugar.gravidade()

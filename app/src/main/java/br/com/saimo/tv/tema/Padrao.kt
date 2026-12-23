@@ -117,7 +117,7 @@ data class Contexto(
             else -> "simulado"
         }
         val video = when {
-            app in setOf("celular", "iphone", "ipad", "mac", "site") -> "sempre"
+            app in setOf("celular", "iphone", "ipad", "mac", "site", "windows", "linux") -> "sempre"
             app in setOf("tvbox", "fireos", "samsung", "lg") && mem >= 2048 -> "inicio"
             else -> "nunca"
         }

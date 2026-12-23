@@ -233,6 +233,23 @@ class FichaActivity : TelaComMenu() {
         })
     }
 
+    /** A temporada em que a pessoa está (0 = filme, ou episódios ainda não chegaram). */
+    private var temporadaEmFoco = View.NO_ID
+
+    /**
+     * Dos botões, para baixo: a sinopse, se ela está cortada (OK abre inteira), e só então
+     * a temporada. Antes, em série, o foco pulava a sinopse e não havia como lê-la toda.
+     */
+    private fun caminhoDoFoco() {
+        val sinopse = findViewById<TextView>(R.id.fichaSinopse)
+        val cortada = sinopse.isFocusable && sinopse.layout?.let { l -> l.lineCount > 0 && l.getEllipsisCount(l.lineCount - 1) > 0 } == true
+        for (b in listOf(R.id.fichaAssistir, R.id.fichaVersao, R.id.fichaFavoritar)) {
+            findViewById<View>(b).nextFocusDownId = if (cortada) R.id.fichaSinopse else temporadaEmFoco
+        }
+        sinopse.nextFocusDownId = temporadaEmFoco
+        sinopse.nextFocusUpId = R.id.fichaAssistir
+    }
+
     private fun montarTemporadas(r: Titulos.Resolvido) {
         val temporadas = r.temporadas
         if (temporadas.isEmpty()) return
@@ -246,9 +263,8 @@ class FichaActivity : TelaComMenu() {
                 if (t == atual) {
                     // Descer dos botões cai na temporada em que a pessoa está,
                     // não na que calhar de estar embaixo do botão.
-                    for (b in listOf(R.id.fichaAssistir, R.id.fichaVersao, R.id.fichaFavoritar)) {
-                        this@FichaActivity.findViewById<View>(b).nextFocusDownId = id
-                    }
+                    temporadaEmFoco = id
+                    caminhoDoFoco()
                 }
                 nextFocusDownId = R.id.fichaEpisodios
                 text = getString(R.string.vod_temporada, t)
@@ -383,6 +399,7 @@ class FichaActivity : TelaComMenu() {
             val p = (8 * resources.displayMetrics.density).toInt()
             setPadding(p, p, p, p)
             setOnClickListener { sinopseInteira(ficha.titulo, ficha.sinopse) }
+            post { caminhoDoFoco() }
         }
 
         val creditos = listOfNotNull(
@@ -610,10 +627,15 @@ internal fun android.app.Activity.sinopseInteira(titulo: String, texto: String) 
         isFocusableInTouchMode = true
         addView(corpo)
     }
-    androidx.appcompat.app.AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+    // Fundo próprio e opaco: o do sistema é transparente em várias TVs, e o texto se misturava à imagem de trás.
+    val janela = androidx.appcompat.app.AlertDialog.Builder(this)
         .setTitle(titulo)
         .setView(rolagem)
         .setPositiveButton(android.R.string.ok, null)
-        .show()
+        .create()
+    janela.window?.setBackgroundDrawable(android.graphics.drawable.InsetDrawable(
+        androidx.core.content.ContextCompat.getDrawable(this, R.drawable.bg_modal), (24 * d).toInt()))
+    janela.window?.setDimAmount(0.8f)
+    janela.show()
     rolagem.requestFocus()
 }

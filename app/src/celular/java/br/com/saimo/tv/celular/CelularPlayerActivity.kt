@@ -289,7 +289,7 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     private lateinit var osd: OsdDoCanal
     private lateinit var lateralCanais: LinearLayout
-    private lateinit var gaveta: GavetaDeCanais
+    private lateinit var gaveta: ListaDoPlayer
     private lateinit var trava: TravaDaTela
 
     /** Todos os canais da tela de TV (a gaveta navega por eles, por categoria). */
@@ -482,11 +482,18 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
         }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = Ui.dp(this@CelularPlayerActivity, 16f) })
         raiz.addView(aviso, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
 
-        gaveta = GavetaDeCanais(this, todos = { canaisDaTela() }, numero = { numeroDoCanal(it) }) { lista, i ->
+        val escolher = { lista: List<Channel>, i: Int ->
             canais = lista
             CanaisNoAr.lista = lista
             tocar(i)
         }
+        // Tema com o Ao vivo em painéis: a lista abre como na TV, com o vídeo numa janela.
+        val estilo = EstiloAoVivo.de(this)
+        gaveta = if (estilo != null) {
+            val atras = View(this)
+            raiz.addView(atras, 0, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            PaineisDoPlayer(this, estilo, video, atras, { canaisDaTela() }, { numeroDoCanal(it) }, escolher)
+        } else GavetaDeCanais(this, { canaisDaTela() }, { numeroDoCanal(it) }, escolher)
         raiz.addView(gaveta.vista, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         trava = TravaDaTela(this) { trancada -> if (!trancada) mostrarControles(true) }
         raiz.addView(trava.vista, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

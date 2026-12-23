@@ -360,7 +360,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         // Nos primeiros segundos (a pessoa ainda não mexeu), ele volta à
         // primeira capa; depois disso, fica onde a pessoa deixou.
         val devolver = primeiraVez || (filas.hasFocus() && System.currentTimeMillis() - abertaEm < 8_000)
-        adaptador.trocar(lista)
+        adaptador.trocar(br.com.saimo.tv.tema.Fileiras.doTema(this, lista) { it.titulo })
         if (devolver) {
             primeiraVez = false
             filas.post { focarPrimeiro() }

@@ -63,6 +63,10 @@ class LugarDoMenu private constructor(d: Map<String, Any?>, private val densidad
     }
 
     companion object {
+        /** O menu dentro do painel dele no Ao vivo: em pé, preso, sem caixa própria. */
+        fun emPainel(c: Context, estilo: String) = LugarDoMenu(mapOf("beirada" to "esquerda", "eixo" to "vertical", "flutuante" to false, "alinhamento" to "inicio",
+            "escala" to 1.0, "estilo" to estilo, "margem" to 0.0, "espacamento" to 4.0, "cantos" to 0.0, "fundo" to null, "borda" to null), c.resources.displayMetrics.density)
+
         fun de(c: Context): LugarDoMenu? = Temas.resolvido(c, "inicio")?.disposicao?.let { LugarDoMenu(it, c.resources.displayMetrics.density) }
 
         internal fun orientacao(angulo: Double): GradientDrawable.Orientation = when ((((angulo % 360) + 382.5) % 360 / 45).toInt()) {

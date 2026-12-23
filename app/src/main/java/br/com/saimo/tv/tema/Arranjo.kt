@@ -27,7 +27,10 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import androidx.core.view.doOnNextLayout
 import br.com.saimo.tv.Aba
+import br.com.saimo.tv.Cartoes
+import br.com.saimo.tv.Fundos
 import br.com.saimo.tv.R
 
 /**
@@ -59,7 +62,17 @@ object Arranjo {
         }
         if (abas.getTag(R.id.temaArranjo) === r) return
         abas.setTag(R.id.temaArranjo, r)
-        val estilo = menu["estilo"] as? String
+        // Fonte larga ou nomes compridos do tema: a letra diminui até as abas caberem na barra.
+        if (abas.orientation == LinearLayout.HORIZONTAL) abas.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ ->
+            val cabe = (abas.parent as? View)?.let { it.width - it.paddingLeft - it.paddingRight } ?: 0
+            val minimo = 11 * c.resources.displayMetrics.density
+            val textos = (0 until abas.childCount).mapNotNull { abas.getChildAt(it) as? TextView }.filter { it.textSize > minimo }
+            if (cabe > 0 && abas.width > cabe && textos.isNotEmpty()) {
+                val k = (cabe.toFloat() / abas.width).coerceIn(0.8f, 0.98f)
+                abas.post { textos.forEach { it.setTextSize(TypedValue.COMPLEX_UNIT_PX, (it.textSize * k).coerceAtLeast(minimo)) } }
+            }
+        }
+        val estilo = abas.getTag(R.id.temaEstiloDoMenu) as? String ?: menu["estilo"] as? String
         val d = c.resources.displayMetrics.density
         for (i in 0 until abas.childCount) {
             val v = abas.getChildAt(i) as? TextView ?: continue
@@ -181,6 +194,13 @@ object Arranjo {
         lp.width = largura + folga * 2
         item.setPadding(folga, folga, folga, folga)
         moldura.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (largura / (m.d("razao") ?: 0.667)).toInt())
+        // A capa já tinha sido pedida na medida em pé: pede de novo, agora deitada (ver Fundos).
+        if (!deCanal && (m.d("razao") ?: 0.667) >= Fundos.DEITADO) {
+            val imagem = item.findViewById<ImageView>(R.id.capaImagem); val letra = item.findViewById<TextView>(R.id.capaInicial)
+            if (imagem != null && letra != null) moldura.doOnNextLayout {
+                moldura.post { (imagem.getTag(R.id.capaEndereco) as? String)?.let { Cartoes.carregar(imagem, letra, it) } }
+            }
+        }
         val cantos = m.d("cantos")
         if (m["circulo"] == true || cantos != null) {
             val raio = ((cantos ?: 0.0) * d).toFloat()
@@ -368,11 +388,13 @@ object Arranjo {
         val d = v.resources.displayMetrics.density
         val cantos = ((r.layout["formaPadrao"].obj()?.get("cantos") as? Double) ?: 12.0).toFloat() * d
         fun forma(focado: Boolean): Drawable {
-            val tom = Cores.argb(m.tom)
+            // Janela fica opaca por baixo do vidro: há texto para ler nela.
+            val base = if (alvo == "janelas") (r.argb("superficie") ?: 0xFF111722.toInt()) or (0xFF shl 24) else 0
+            val tom = Cores.argb(m.tom).let { if (base != 0) androidx.core.graphics.ColorUtils.compositeColors(it, base) else it }
             val corpo = GradientDrawable().apply {
                 cornerRadius = cantos
                 when (m.tipo) {
-                    "transparente" -> setColor(Color.TRANSPARENT)
+                    "transparente" -> setColor(base)
                     "metal" -> { orientation = GradientDrawable.Orientation.TL_BR; colors = intArrayOf(0x40FFFFFF, tom, 0x14000000, 0x30FFFFFF) }
                     else -> setColor(tom)
                 }

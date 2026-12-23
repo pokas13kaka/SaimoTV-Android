@@ -57,6 +57,7 @@ import kotlin.math.max
 object Pintor {
     private const val TAG_ATRAS = "saimo-tema-atras"
     private const val TAG_FRENTE = "saimo-tema-frente"
+    private val SOLIDAS = setOf("fundo", "superficie", "superficieAlta")
     private const val TAG_FOCO = "saimo-tema-foco"
     private const val TAG_ACUMULO = "saimo-tema-acumulo"
     private const val TAG_VIDEO = "saimo-tema-video"
@@ -135,13 +136,17 @@ object Pintor {
         return p.cor("texto")?.let { ((c ushr 24) shl 24) or (it and 0xFFFFFF) }
     }
 
-    private class Pintura(val r: TemaResolvido, val c: Context) {
+    private class Pintura(val r: TemaResolvido, val c: Context, private val janela: Boolean = false) {
         var secao = "filmes"
+        /** A TV desenha o foco com o contorno do tema (ver FocoDoTema). */
+        val anelDoTema = Temas.app(c) != "celular" && !TamanhoDaTela.atual(c).focoForte && ((r.foco["borda"].obj()?.get("largura") as? Double) ?: 2.0) > 0
         val textos = Textos.de(r, Contrato.doApp(c))
         val fonteTitulo: Typeface? = Temas.fonte(c, r.fontes["titulo"])
         val fonteTexto: Typeface? = Temas.fonte(c, r.fontes["texto"])
         fun cor(nome: String, alfaOriginal: Int? = null): Int? {
             val v = r.argb(nome) ?: return null
+            // Janela é para ler: o fundo dela não deixa ver a tela de trás, mesmo com a superfície do tema translúcida.
+            if (janela && nome in SOLIDAS && (alfaOriginal ?: 0) >= 0xE0) return v or (0xFF shl 24)
             // Superfícies translúcidas do padrão (cartões por cima de imagens) mantêm a transparência.
             return if (alfaOriginal != null && (v ushr 24) == 0xFF && alfaOriginal < 0xFF) (alfaOriginal shl 24) or (v and 0xFFFFFF) else v
         }
@@ -292,7 +297,7 @@ object Pintor {
 
     private fun pintarJanelas(a: Activity) {
         val r = Temas.resolvido(a, tela(a)) ?: return
-        val p = Pintura(r, a)
+        val p = Pintura(r, a, janela = true)
         val tv = Temas.app(a) != "celular" && tela(a) != "player"
         for (raiz in raizes()) {
             if (raiz === a.window?.decorView || dona(raiz) !== a || !raiz.isAttachedToWindow) continue
@@ -389,6 +394,7 @@ object Pintor {
             } else if (m[1] == NADA || m[1] != corDe(bg)) {
                 if (recolorir(bg, p)) m[1] = corDe(v.background) ?: NADA
             }
+            if (p.anelDoTema && v.getTag(R.id.temaSemContorno) !== bg) { v.setTag(R.id.temaSemContorno, bg); tirarContornoDeFoco(bg) }
         }
         when (v) {
             is TextView -> {
@@ -475,6 +481,17 @@ object Pintor {
             var i = 0
             while (i < v.childCount) { v.getChildAt(i)?.let { percorrer(it, p, lw, lh, fundoLivre) }; i++ }
         }
+    }
+
+    /** O anel do tema já marca o foco: o contorno de sempre, por dentro dele, faria dois anéis. */
+    private fun tirarContornoDeFoco(d: Drawable) {
+        if (d !is android.graphics.drawable.StateListDrawable) return
+        d.mutate()
+        val antes = d.state
+        d.state = intArrayOf(android.R.attr.state_focused, android.R.attr.state_enabled)
+        val focado = d.current
+        d.state = antes
+        if (focado !== d.current || android.R.attr.state_focused in antes) (focado as? GradientDrawable)?.setStroke(0, 0)
     }
 
     private fun corDe(d: Drawable?): Int? = when (d) {
@@ -661,6 +678,8 @@ object Pintor {
 
     // ---- fundo da janela ----
 
+    fun fundoDaTela(c: Context, r: TemaResolvido): Drawable = FundoDoTema(c, r)
+
     private class FundoDoTema(c: Context, private val r: TemaResolvido) : Drawable() {
         private val tinta = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
         private val emPe = c.resources.displayMetrics.let { it.heightPixels > it.widthPixels }
@@ -733,6 +752,11 @@ object Pintor {
         private var corBorda = 0; private var corHalo = 0; private var inicio = SystemClock.uptimeMillis()
 
         init { isClickable = false; isFocusable = false; importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO }
+
+        // Numa janela que se ajusta ao texto, o anel não pede altura: antes ela ia até o pé da tela.
+        override fun onMeasure(l: Int, a: Int) = setMeasuredDimension(
+            if (MeasureSpec.getMode(l) == MeasureSpec.EXACTLY) MeasureSpec.getSize(l) else 0,
+            if (MeasureSpec.getMode(a) == MeasureSpec.EXACTLY) MeasureSpec.getSize(a) else 0)
 
         fun configurar(r: TemaResolvido) {
             val b = r.foco["borda"].obj().orEmpty(); val h = r.foco["brilho"].obj().orEmpty()

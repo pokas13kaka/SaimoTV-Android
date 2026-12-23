@@ -162,6 +162,7 @@ class SaimoApp : Application(), SingletonImageLoader.Factory {
     override fun newImageLoader(context: PlatformContext): ImageLoader =
         ImageLoader.Builder(context)
             .components {
+                add(Fundos.NoCarregador(this@SaimoApp))
                 add(OkHttpNetworkFetcherFactory(callFactory = {
                     Playback.client.newBuilder()
                         // Capa vem toda do mesmo servidor, e o padrão do OkHttp é

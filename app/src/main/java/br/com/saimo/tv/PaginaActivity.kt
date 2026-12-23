@@ -540,7 +540,7 @@ open class PaginaActivity : TelaComMenu() {
         }
         ultimaLista = lista.toList()
         guardadas[chaveDaPagina()] = lista.toList()
-        adaptador.trocar(lista.toList())
+        adaptador.trocar(br.com.saimo.tv.tema.Fileiras.doTema(this, lista.toList()) { it.titulo })
         if (!montou) {
             montou = true
             // O foco começa no primeiro conteúdo, não nos filtros do alto.

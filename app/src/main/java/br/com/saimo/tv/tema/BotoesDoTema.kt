@@ -124,6 +124,66 @@ object BotoesDoTema {
         proprio(c, r, icone)?.let { (desenho, colorido) -> v.setImageDrawable(desenho); if (colorido) v.imageTintList = null }
     }
 
+    /**
+     * "Pular abertura" (`barras.filmes.pular`, seção 13.5): corpo, letra, ícone, lugar e movimento do tema.
+     * Chamado ao mostrar o botão e quando os controles aparecem ou somem ([comControles]).
+     */
+    fun pular(v: TextView, comControles: Boolean) {
+        val c = v.context
+        val r = Temas.resolvido(c, "player")
+        val b = r?.barras?.get("filmes")?.get("pular").obj()
+        if (r == null || b == null) return Icones.fim(v, R.drawable.ic_skip_next)
+        val d = c.resources.displayMetrics.density
+        if (v.getTag(R.id.temaBotao) == null) {
+            v.setTag(R.id.temaBotao, R.drawable.ic_skip_next)
+            val fator = (b["tamanho"].num() ?: 1.0).toFloat()
+            v.setTextSize(TypedValue.COMPLEX_UNIT_PX, v.textSize * fator)
+            v.setPadding((v.paddingLeft * fator).toInt(), (v.paddingTop * fator).toInt(), (v.paddingRight * fator).toInt(), (v.paddingBottom * fator).toInt())
+            v.background = Corpo(c, b, false)
+            v.setTextColor(cores(b, false, Color.WHITE))
+            soltar(v)
+            if (b["animacao"] != "nenhuma") {
+                val pulsar = b["animacao"] == "pulsar"
+                android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+                    duration = 900; repeatCount = -1; repeatMode = android.animation.ValueAnimator.REVERSE
+                    addUpdateListener { a ->
+                        // Escondido não gasta nada; fora da tela, para de vez.
+                        if (!v.isShown) return@addUpdateListener
+                        val k = a.animatedValue as Float
+                        if (pulsar) { v.scaleX = 1f + 0.06f * k; v.scaleY = v.scaleX } else v.alpha = 1f - 0.4f * k
+                    }
+                    v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                        override fun onViewAttachedToWindow(x: View) {}
+                        override fun onViewDetachedFromWindow(x: View) = cancel()
+                    })
+                    start()
+                }
+            }
+        }
+        if (b["mostrarIcone"] == false) v.setCompoundDrawablesRelative(null, null, null, null)
+        else {
+            Icones.fim(v, R.drawable.ic_skip_next)
+            proprio(c, r, "player.pular")?.let { (desenho, colorido) ->
+                val px = (v.textSize * 1.35f).toInt()
+                desenho.setBounds(0, 0, px, px)
+                if (!colorido) desenho.setTintList(v.textColors)
+                v.setCompoundDrawablesRelative(null, null, desenho, null)
+            }
+        }
+        val lugar = b["lugar"] as? String ?: "padrao"
+        if (lugar == "padrao" && b["margemLateral"] == null && b["margemVertical"] == null) return
+        val m = v.layoutParams as? FrameLayout.LayoutParams ?: return
+        val lado = ((b["margemLateral"].num() ?: 56.0) * d).toInt()
+        val emCima = lugar.startsWith("cima")
+        // Os controles ocupam a base e o título o topo: o botão sai da frente deles.
+        val vao = max((b["margemVertical"].num() ?: 56.0).toFloat(), if (!comControles) 0f else if (emCima) 110f else 160f)
+        m.gravity = (if (emCima) Gravity.TOP else Gravity.BOTTOM) or
+            when { lugar.endsWith("esquerda") -> Gravity.START; lugar.endsWith("centro") -> Gravity.CENTER_HORIZONTAL; else -> Gravity.END }
+        m.setMargins(lado, (vao * d).toInt(), lado, (vao * d).toInt())
+        m.marginStart = lado; m.marginEnd = lado
+        v.layoutParams = m
+    }
+
     /** A linha dos botões: no começo, no meio ou no fim, sem recortar o halo de ninguém. */
     fun linha(v: LinearLayout, aoVivo: Boolean = false) {
         val b = botoes(Temas.resolvido(v.context, "player"), aoVivo) ?: return
@@ -148,8 +208,10 @@ object BotoesDoTema {
     }
 
     /** O PNG do tema para este ícone do app, e se ele já vem colorido. */
-    private fun proprio(c: Context, r: TemaResolvido, icone: Int): Pair<Drawable, Boolean>? {
-        val v = r.icones[CHAVES[icone] ?: return null] ?: return null
+    private fun proprio(c: Context, r: TemaResolvido, icone: Int) = CHAVES[icone]?.let { proprio(c, r, it) }
+
+    private fun proprio(c: Context, r: TemaResolvido, chave: String): Pair<Drawable, Boolean>? {
+        val v = r.icones[chave] ?: return null
         val arquivo = (v as? String)?.takeIf { it.startsWith("icones/") } ?: v.obj()?.get("arquivo") as? String
         if (arquivo != null) return Temas.bitmap(c, arquivo)?.let { BitmapDrawable(c.resources, it) to (v.obj()?.get("colorido") == true) }
         val nome = (v as? String)?.removePrefix("material:") ?: v.obj()?.get("material") as? String ?: return null

@@ -58,6 +58,10 @@ class TemaParidadeTest {
         private fun Map<*, *>.em(vararg k: String): Any? = k.fold(this as Any?) { o, x -> (o as? Map<*, *>)?.get(x) }
         private fun junta(m: Map<*, *>, vararg k: String) = k.joinToString("/") { t(m.em(*it.split(".").toTypedArray())) }
 
+        private fun botoes(b: Map<*, *>) = junta(b, "cor", "imagem", "icone", "cantos", "tamanho", "espaco", "borda.largura", "borda.cor", "brilho.raio", "rotulo",
+            "alinhar", "foco.cor", "foco.icone", "foco.borda.largura", "principal.cor", "principal.imagem", "principal.icone", "principal.tamanho",
+            "principal.borda.largura", "principal.borda.cor").replace("/", "|").replace("imagens|", "imagens/")
+
         /** O mesmo resumo de saimo-tema/src/resumo.ts. */
         fun resumo(r: TemaResolvido): Any? {
             val secoes = (r.layout["secoes"] as Map<*, *>).entries.associate { it.key.toString() to (it.value as Map<*, *>)["modo"].toString() }
@@ -73,6 +77,18 @@ class TemaParidadeTest {
                     k.toString() to junta((v as Map<*, *>)["medida"] as Map<*, *>, "personalizada", "razao", "fator", "colunas", "espacoH", "espacoV", "cantos",
                         "circulo", "titulo", "alinharTitulo", "cartao.fundo", "cartao.borda.largura", "cartao.borda.cor", "cartao.preenchimento", "cartao.sombra")
                 },
+                "fileiras" to (r.layout["fileiras"] as? Map<*, *>)?.let { f ->
+                    (f["ordem"] as List<*>).joinToString("+") + "/" + (f["ocultar"] as List<*>).joinToString("+")
+                },
+                "aoVivo" to r.aoVivo?.let { a ->
+                    fun p(x: AoVivoEmPaineis.Painel?) = x?.let { listOf(it.x, it.y, it.w, it.h, t(it.fundo), it.brilho, it.borda.largura, it.borda.cor, it.cantos).joinToString("/") } ?: "-"
+                    fun e(x: AoVivoEmPaineis.Estado) = listOf(t(x.fundo), x.texto, x.borda.largura, x.borda.cor).joinToString("/")
+                    val g = a.categoria; val k = a.canal
+                    linkedMapOf<String, Any?>("ordem" to a.ordem.joinToString("+"), "janela" to a.janela.run { "$x/$y/$w/$h" }) + a.paineis.mapValues { p(it.value) } + linkedMapOf(
+                        "categoria" to listOf(e(g.parado), g.altura, g.espaco, g.tamanho, g.cantos, g.alinhar, e(g.atual), e(g.foco)).joinToString("|"),
+                        "canal" to listOf(e(k.parado), k.altura, k.espaco, k.tamanho, k.cantos, t(k.logoFundo), k.logoCantos, k.ocultar.joinToString("+"), e(k.atual), e(k.foco)).joinToString("|"),
+                        "textos" to listOf(a.titulo, a.secundario, a.destaque, a.titulos, a.contador, a.dicas).joinToString("/"))
+                },
                 "disposicao" to r.disposicao?.let {
                     junta(it, "lugar", "beirada", "eixo", "flutuante", "alinhamento", "margem", "espacamento", "cantos", "escala", "estilo", "fundo", "borda.largura", "borda.cor")
                 },
@@ -83,10 +99,8 @@ class TemaParidadeTest {
                         "painel.cor", "painel.cantos", "painel.preenchimento", "ponta.efeito", "ponta.quantidade") + "/" +
                         (b["acompanhantes"] as List<*>).joinToString("+") { a ->
                             listOf("imagem", "tamanho", "ancora", "deslocamentoX", "deslocamentoY", "balancar").joinToString(":") { t((a as Map<*, *>)[it]) }
-                        } + "/" + junta(b, "selo.forma", "selo.cor", "selo.pulsar") + "/" + ((b["botoes"] as? Map<String, Any?>)?.let {
-                            junta(it, "cor", "imagem", "icone", "cantos", "tamanho", "espaco", "borda.largura", "borda.cor", "brilho.raio", "rotulo", "alinhar", "foco.cor",
-                                "foco.icone", "foco.borda.largura", "principal.cor", "principal.imagem", "principal.icone", "principal.tamanho", "principal.borda.largura",
-                                "principal.borda.cor").replace("/", "|").replace("imagens|", "imagens/") } ?: "-")
+                        } + "/" + junta(b, "selo.forma", "selo.cor", "selo.pulsar") + "/" + ((b["botoes"] as? Map<String, Any?>)?.let { botoes(it) } ?: "-") + "/" +
+                        ((b["pular"] as? Map<String, Any?>)?.let { botoes(it) + "|" + junta(it, "mostrarIcone", "lugar", "margemLateral", "margemVertical", "animacao").replace("/", "|") } ?: "-")
                 },
                 "elenco" to r.elenco?.let { junta(it, "imagem", "tamanho", "deslocamentoX", "deslocamentoY", "girar", "borda.largura", "borda.cor") },
                 "materiais" to r.materiais.mapValues { "${it.value.tipo}/${it.value.modo}" },

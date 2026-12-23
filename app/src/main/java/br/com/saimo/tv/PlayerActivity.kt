@@ -1222,7 +1222,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                     else -> R.string.player_pular_abertura
                 })
                 pular.tag = trecho
-                Icones.fim(pular, R.drawable.ic_skip_next)
+                BotoesDoTema.pular(pular, base.visibility == View.VISIBLE)
                 pular.visibility = View.VISIBLE
                 if (base.visibility != View.VISIBLE) pular.requestFocus()
             }
@@ -1602,6 +1602,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N && isInPictureInPictureMode) return
         topo.visibility = View.VISIBLE
         base.visibility = View.VISIBLE
+        if (pular.visibility == View.VISIBLE) BotoesDoTema.pular(pular, true)
         // A legenda sobe acima da barra e dos botões enquanto eles estão na tela.
         video.subtitleView?.setBottomPaddingFraction(LEGENDA_COM_CONTROLES)
         if (focarLinha && !linha.hasFocus() && !botoes.hasFocus()) linha.requestFocus()
@@ -1613,6 +1614,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         handler.removeCallbacks(esconder)
         topo.visibility = View.GONE
         base.visibility = View.GONE
+        if (pular.visibility == View.VISIBLE) BotoesDoTema.pular(pular, false)
         bolha.visibility = View.INVISIBLE
         video.subtitleView?.setBottomPaddingFraction(SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION)
         if (pular.visibility == View.VISIBLE) pular.requestFocus() else video.requestFocus()
@@ -1655,6 +1657,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         bolha.visibility = View.VISIBLE
         topo.visibility = View.VISIBLE
         base.visibility = View.VISIBLE
+        if (pular.visibility == View.VISIBLE) BotoesDoTema.pular(pular, true)
         toques?.sincronizar()
         atualizarTempo()
         handler.removeCallbacks(confirmarPulo)

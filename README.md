@@ -49,6 +49,14 @@ arquivo que não bater. Se o `versao.json` não abrir, vale como "sem atualizaç
 
 ## Temas (`.saimo`) — em construção
 
+**23/12/2026:** o tema ordena e esconde fileiras (`layout.fileiras`), cartão deitado usa a imagem deitada do título
+(`Fundos.kt`), o "Pular abertura" segue `barras.<x>.pular`, o anel de foco de sempre some quando o tema traz o dele e
+as janelas (sinopse inteira, avisos) têm sempre base opaca.
+
+**Ao vivo em painéis** (`layout.aoVivo`): `tema/PaineisAoVivo.kt` na TV Box; no celular, `PaineisDoPlayer.kt` sobre o
+player deitado e `GavetaDeCanais.kt` em pé. A conta fica em `tema/AoVivoEmPaineis.kt`, conferida por `TemaParidadeTest`.
+
+
 **Atualização sozinha** (`tema/AtualizarTemas.kt`): ao abrir, ao voltar e a cada 15 min, todo tema
 instalado com `versao` maior na galeria é baixado; o que está em uso já entra na tela. Players, rádio
 e controle remoto não são refeitos; digitando ou com aviso aberto, espera.

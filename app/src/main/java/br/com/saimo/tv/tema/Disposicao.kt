@@ -132,6 +132,28 @@ internal object Disposicao {
             "selo" to linkedMapOf("forma" to if (aoVivo) um(sel["forma"], listOf("pilula", "ponto", "nenhum"), "pilula") else "pilula",
                 "cor" to lisa(cor(sel["cor"], "#E53935")), "pulsar" to (movimento && sel["pulsar"] == true)),
             "botoes" to def["botoes"].obj()?.let { botoes(it, rica, cor) },
+            "pular" to pular(def, rica, movimento, cor),
+        )
+    }
+
+    /** "Pular abertura" (seção 13.5 do guia): veste o mesmo dos botões, com lugar e movimento próprios. */
+    private fun pular(def: Map<String, Any?>, rica: Boolean, movimento: Boolean, cor: (Any?, String) -> Any): Map<String, Any?>? {
+        val dele = def["pular"].obj()
+        val dos = def["botoes"].obj()
+        if (dele == null && dos == null) return null
+        val veste = linkedMapOf<String, Any?>()
+        for (k in listOf("cor", "imagem", "icone", "cantos", "borda", "brilho", "foco")) {
+            val v = dele?.get(k) ?: dos?.get(k).takeUnless { k == "imagem" && dele?.get("cor") != null }
+            if (v != null) veste[k] = v
+        }
+        dele?.get("tamanho")?.let { veste["tamanho"] = it }
+        val p = dele.orEmpty()
+        return botoes(veste, rica, cor) + linkedMapOf(
+            "mostrarIcone" to (p["mostrarIcone"] != false),
+            "lugar" to um(p["lugar"], listOf("baixo-esquerda", "baixo-centro", "baixo-direita", "cima-esquerda", "cima-centro", "cima-direita"), "padrao"),
+            "margemLateral" to p["margemLateral"]?.let { corta(it, 0.0, 200.0, 48.0) },
+            "margemVertical" to p["margemVertical"]?.let { corta(it, 0.0, 300.0, 48.0) },
+            "animacao" to if (movimento) um(p["animacao"], listOf("pulsar", "respirar"), "nenhuma") else "nenhuma",
         )
     }
 

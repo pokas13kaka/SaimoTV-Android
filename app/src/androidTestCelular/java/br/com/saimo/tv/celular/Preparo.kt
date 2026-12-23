@@ -10,7 +10,7 @@ import kotlinx.coroutines.runBlocking
 internal object Preparo {
     fun tudo(ctx: Context) = runBlocking {
         Enderecos.iniciar(ctx)
-        if (Enderecos.canais == null) Enderecos.definir(ctx, "https://canais-saimo.pages.dev/", "https://filmes-saimo.pages.dev/")
+        if (Enderecos.canais == null) Enderecos.definir(ctx, "https://mix-canais.pages.dev/", "https://mix-filmes.pages.dev/")
         Remote.refresh(ctx, forcar = true)
         Remote.loadCached(ctx)
         runCatching { Radios.baixar(ctx) }

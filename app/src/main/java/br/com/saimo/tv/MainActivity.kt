@@ -811,7 +811,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         }
         if (isModoRadio) return teclaNaRadio(keyCode, event)
         val listOpen = listPanel.visibility == View.VISIBLE
-        if (listOpen && setaDoMenuDoTema(keyCode)) return true
+        if (listOpen) { paineis?.let { if (setaDosPaineis(it, keyCode)) return true } ?: run { if (setaDoMenuDoTema(keyCode)) return true } }
         if (multiTela && !listOpen) teclaNaMultiTela(keyCode)?.let { return it }
         return when (keyCode) {
             // Um toque no OK mostra o que está no ar; segurar três segundos é
@@ -1233,6 +1233,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         adapter.select(indiceAtivo())
         montarSecoes()
         listCount.text = ordered.size.toString()
+        paineis?.contar(contagem[ordered.getOrNull(listaFoco)?.let { Categorias.secao(it) }] ?: 0, ordered.size)
     }
 
     /**
@@ -1304,6 +1305,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
      * As pílulas de seção no alto da lista. Focar uma já leva a lista até a
      * seção; descer entra no primeiro canal dela.
      */
+    private var contagem: Map<String, Int> = emptyMap()
+
     private fun montarSecoes() {
         val caixa = findViewById<android.widget.LinearLayout>(R.id.listSecoesItens)
         caixa.removeAllViews()
@@ -1320,10 +1323,12 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() }
+                paineis?.categoria(this)
                 setOnClickListener { FiltroDeLista.escolher(this@MainActivity, semFiltro) { reorder(); focusRow(current) } }
             })
         }
-        val secoes = ordered.map { Categorias.secao(it) }.distinct()
+        contagem = ordered.groupingBy { Categorias.secao(it) }.eachCount()
+        val secoes = contagem.keys.toList()
         for (secao in secoes) {
             caixa.addView(TextView(this).apply {
                 text = secao
@@ -1336,6 +1341,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() }
+                paineis?.categoria(this)
                 val primeiro = { ordered.indexOfFirst { Categorias.secao(it) == secao } }
                 setOnFocusChangeListener { _, foco ->
                     if (foco) {
@@ -1345,7 +1351,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                 }
                 setOnClickListener { focusRow(primeiro().coerceAtLeast(0)) }
                 setOnKeyListener { _, codigo, evento ->
-                    if (evento.action == KeyEvent.ACTION_DOWN && codigo == KeyEvent.KEYCODE_DPAD_DOWN) {
+                    if (paineis == null && evento.action == KeyEvent.ACTION_DOWN && codigo == KeyEvent.KEYCODE_DPAD_DOWN) {
                         focusRow(primeiro().coerceAtLeast(0)); true
                     } else false
                 }
@@ -1378,11 +1384,17 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         previa.visibility = if (listPanel.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         val secao = Categorias.secao(canal)
         val caixa = secoesItens
+        paineis?.let { p ->
+            p.contar(contagem[secao] ?: 0, ordered.size)
+            p.progresso.visibility = if (agora == null) View.INVISIBLE else View.VISIBLE
+            agora?.let { p.progresso.progress = (it.progress(System.currentTimeMillis()) * 1000).toInt() }
+        }
         for (i in 0 until caixa.childCount) {
             val chip = caixa.getChildAt(i)
             val esta = chip.tag == secao
             if (chip.isSelected != esta) chip.isSelected = esta
-            if (esta && !chip.hasFocus()) {
+            if (esta && !chip.hasFocus() && paineis != null) paineis?.mostrarCategoria(chip)
+            else if (esta && !chip.hasFocus()) {
                 (caixa.parent as? android.widget.HorizontalScrollView)?.smoothScrollTo(
                     (chip.left - 40).coerceAtLeast(0), 0)
             }
@@ -1818,6 +1830,17 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
 
     private fun montarMenuGlobal() {
         val raiz = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.FrameLayout ?: return
+        br.com.saimo.tv.tema.PaineisAoVivo.de(this)?.let { p ->
+            val estilo = if (br.com.saimo.tv.tema.PaineisAoVivo.trilho(p.t)) "icones" else "icones-e-texto"
+            val barra = if (p.t.paineis["menu"] == null) null else
+                MenuGlobal.criar(this, Aba.AO_VIVO, emPainel = br.com.saimo.tv.tema.LugarDoMenu.emPainel(this, estilo)).also { it.visibility = View.GONE }
+            menuGlobal = barra
+            p.montarEm(raiz, barra)
+            paineis = p
+            adapter.vestir = { linha -> p.canal(linha) }
+            adapter.semGrupo = "grupo" in p.t.canal.ocultar
+            return
+        }
         val barra = MenuGlobal.criar(this, Aba.AO_VIVO)
         val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(this)
         lugarDoMenu = lugar
@@ -1833,6 +1856,33 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private var lugarDoMenu: br.com.saimo.tv.tema.LugarDoMenu? = null
+    /** Ao vivo em painéis (tema): a lista, o menu e a programação têm lugar próprio. */
+    private var paineis: br.com.saimo.tv.tema.PaineisAoVivo? = null
+
+    /** Setas com os painéis abertos: para os lados passam de um a outro. true = já tratou. */
+    private fun setaDosPaineis(p: br.com.saimo.tv.tema.PaineisAoVivo, codigo: Int): Boolean {
+        val coluna = findViewById<View>(R.id.paineisCategorias)
+        val onde = when { menuGlobal?.hasFocus() == true -> "menu"; coluna?.hasFocus() == true -> "categorias"; else -> "canais" }
+        val emPe = when (codigo) { KeyEvent.KEYCODE_DPAD_UP -> -1; KeyEvent.KEYCODE_DPAD_DOWN -> 1; else -> 0 }
+        if (emPe != 0) {
+            if (onde == "categorias") {
+                val i = secoesItens.indexOfChild(secoesItens.focusedChild) + emPe
+                secoesItens.getChildAt(i)?.let { it.requestFocus(); p.mostrarCategoria(it) }
+                return true
+            }
+            if (onde == "canais" && !channels.hasFocus()) { if (emPe > 0) focusRow(listaFoco); return true }
+            if (onde == "canais" && emPe < 0 && listaFoco == 0) { if (listHeader.visibility == View.VISIBLE) listHeader.requestFocus(); return true }
+            return false
+        }
+        val sentido = when (codigo) { KeyEvent.KEYCODE_DPAD_LEFT -> -1; KeyEvent.KEYCODE_DPAD_RIGHT -> 1; else -> return false }
+        when (p.paraOnde(onde, sentido)) {
+            "menu" -> MenuGlobal.focar(menuGlobal, Aba.AO_VIVO)
+            "categorias" -> focarSecaoAtual()
+            "canais" -> if (ordered.isNotEmpty()) focusRow(listaFoco.coerceIn(0, ordered.size - 1))
+            "video" -> closeList()
+        }
+        return true
+    }
 
     /** A faixa que o menu ocupa na beirada dele, com as margens (0 enquanto está escondido). */
     private fun faixaDoMenu(beirada: String): Int {
@@ -1911,7 +1961,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         listPanel.visibility = View.VISIBLE
         // Ainda não foi medido na primeira abertura, então a largura vem do
         // recurso: ler width aqui daria zero e a entrada não aconteceria.
-        listPanel.translationX = -panelWidth()
+        paineis?.aberta(true)
+        listPanel.translationX = if (paineis != null) 0f else -panelWidth()
         // O cabeçalho é focável e vem primeiro na ordem de percurso, então o
         // sistema o escolhe sozinho quando o painel aparece; o post abaixo
         // resolve isso pousando no canal atual assim que a lista tiver layout.
@@ -2005,6 +2056,11 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
      */
     private fun encaixarAoLadoDaLista() {
         if (listPanel.visibility != View.VISIBLE) return
+        paineis?.let { p ->
+            val e = resources.displayMetrics.widthPixels / 1920f; val j = p.t.janela
+            palco.encaixar(j.x * e, j.y * e, (j.x + j.w) * e, (j.y + j.h) * e)
+            return
+        }
         val d = resources.displayMetrics.density
         val raiz = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
         val margem = 16 * d
@@ -2050,6 +2106,13 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         findViewById<View>(R.id.multiRotulo2).alpha = 1f
         findViewById<View>(R.id.previa).visibility = View.GONE
         numpad.visibility = View.GONE
+        if (paineis != null) {
+            paineis?.aberta(false)
+            listPanel.visibility = View.GONE
+            playerView.requestFocus()
+            revealBanner()
+            return
+        }
         listPanel.animate().translationX(-panelWidth()).setDuration(160)
             .withEndAction {
                 listPanel.visibility = View.GONE
@@ -2761,6 +2824,9 @@ private class ChannelAdapter(
     private var items: List<Channel> = emptyList()
     private var selected = 0
     var numero: (Channel) -> Int = { 0 }
+    /** Ao vivo em painéis: medidas e cores da linha; a seção aparece só na linha em foco. */
+    var vestir: ((android.widget.LinearLayout) -> Unit)? = null
+    var semGrupo = false
 
     /// Id fixo por canal: reordenar (favoritar, a lista nova chegando) move as
     /// linhas em vez de recriar todas, e o foco não se perde no meio.
@@ -2833,6 +2899,11 @@ private class ChannelAdapter(
         if (Vr.ativo) holder.itemView.isFocusableInTouchMode = false
         // O crescimento no foco é o que dá a sensação de resposta imediata sem
         // custar nada: é a GPU, não uma nova medição de layout.
+        vestir?.let {
+            it(holder.itemView as android.widget.LinearLayout)
+            holder.itemView.setOnFocusChangeListener { _, foco -> holder.secao.visibility = if (foco && !semGrupo) View.VISIBLE else View.GONE }
+            return holder
+        }
         holder.itemView.setOnFocusChangeListener { view, hasFocus ->
             val scale = if (hasFocus) 1.03f else 1f
             view.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
@@ -2846,8 +2917,8 @@ private class ChannelAdapter(
         holder.name.text = channel.name
         holder.star.visibility =
             if (Favorites.contains(channel.name)) View.VISIBLE else View.GONE
-        val rotulo = Categorias.rotulo(items, position)
-        holder.secao.text = rotulo.orEmpty()
+        val rotulo = if (vestir != null) Categorias.secao(channel).takeIf { !semGrupo && holder.itemView.hasFocus() } else Categorias.rotulo(items, position)
+        holder.secao.text = if (vestir != null) Categorias.secao(channel) else rotulo.orEmpty()
         holder.secao.visibility = if (rotulo == null) View.GONE else View.VISIBLE
         mostrarNoAr(holder, channel)
 

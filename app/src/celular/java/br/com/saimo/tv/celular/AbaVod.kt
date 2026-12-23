@@ -114,7 +114,9 @@ internal class AbaVod(private val tela: AppCompatActivity) {
             carregando.visibility = View.GONE
             val semNada = lista.isEmpty() && destaques.isEmpty() && Vod.entradas(tela).isEmpty() && !AddonsStore.temAtivo()
             vazio.visibility = if (semNada) View.VISIBLE else View.GONE
-            fileiras.mostrar(lista)
+            // A primeira, sem nome, é o carrossel do alto: não entra na ordem.
+            val topo = lista.takeWhile { it.titulo.isEmpty() }
+            fileiras.mostrar(topo + br.com.saimo.tv.tema.Fileiras.doTema(tela, lista.drop(topo.size)) { it.titulo })
         }
     }
 

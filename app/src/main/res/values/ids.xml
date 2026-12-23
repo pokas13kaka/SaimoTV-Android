@@ -7,8 +7,13 @@
     <item name="tamanhoOriginal" type="id" />
     <!-- Temas: o que o Pintor já aplicou em cada vista (evita repintar o que o próprio tema pintou). -->
     <item name="temaPintado" type="id" />
+    <item name="temaSemContorno" type="id" />
+    <item name="capaEndereco" type="id" />
     <item name="temaVigia" type="id" />
     <item name="temaArranjo" type="id" />
     <item name="temaLogo" type="id" />
     <item name="temaBotao" type="id" />
+    <!-- Ao vivo em painéis (tema): coluna das categorias e o estilo do menu dentro dele. -->
+    <item name="paineisCategorias" type="id" />
+    <item name="temaEstiloDoMenu" type="id" />
 </resources>

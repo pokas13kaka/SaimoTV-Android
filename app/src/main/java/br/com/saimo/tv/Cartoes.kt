@@ -33,6 +33,7 @@ object Cartoes {
     fun carregar(imagem: ImageView, inicial: TextView, url: String?) {
         imagem.dispose()
         imagem.setImageDrawable(null)
+        imagem.setTag(R.id.capaEndereco, url)
         inicial.visibility = View.VISIBLE
         if (url.isNullOrEmpty()) {
             imagem.visibility = View.GONE

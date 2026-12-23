@@ -231,7 +231,34 @@ object Validador {
                 for ((parte, o) in listOf("botoes" to bt, "botoes.foco" to bt["foco"].obj()!!, "botoes.principal" to bt["principal"].obj()!!))
                     (o["icone"] as? String)?.let { legivel("barras.$nome.$parte.icone", it, o["cor"], 3.0, "Ícone dos botões do player pouco visível") }
             }
+            // Pular abertura: é texto, então pede o mesmo contraste dos nomes. O herdado de `botoes` já foi conferido acima.
+            if (listOf("padrao", "filmes").any { tema["barras"].obj()?.get(it).obj()?.containsKey("pular") == true }) {
+                r.barras["filmes"]?.get("pular").obj()?.let { p ->
+                    for ((parte, o) in listOf("pular" to p, "pular.foco" to p["foco"].obj()!!))
+                        (o["icone"] as? String)?.let { legivel("barras.filmes.$parte.icone", it, o["cor"], 4.5, "Nome do botão de pular pouco legível") }
+                }
+            }
             r.disposicao?.get("fundo")?.let { f -> (c["texto"] as? String)?.let { legivel("layout.menu.fundo", it, f, 4.5, "Nomes do menu pouco legíveis") } }
+            // Ao vivo em painéis: o que se lê precisa aparecer sobre cada caixa.
+            r.aoVivo?.let { av ->
+                fun conferir(q: String, texto: String, atras: Any, chao: String) {
+                    val v = Cores.piorContraste(texto, atras, chao)
+                    if (v < 4.5 && vistos.add("aoVivo/$q/$texto/$atras"))
+                        erro("CONTRASTE", "Ao vivo: $q pouco legível ($onde): contraste ${"%.1f".format(java.util.Locale.ROOT, v)}:1, mínimo 4.5:1", "layout.aoVivo")
+                }
+                fun sobre(caixa: Any, fundo: Any) = Cores.compor(Cores.media(caixa), Cores.compor(Cores.media(fundo), Cores.compor(base, "#000000FF")))
+                for (nome in listOf("categorias", "canais", "programa")) av.paineis[nome]?.let { p ->
+                    conferir("título do painel $nome", av.titulo, p.fundo, base)
+                    conferir("texto secundário do painel $nome", av.secundario, p.fundo, base)
+                    conferir("destaque do painel $nome", av.destaque, p.fundo, base)
+                }
+                val g = av.categoria; val k = av.canal
+                av.paineis["categorias"]?.let { p -> for ((q, e) in listOf("categoria" to g.parado, "categoria.atual" to g.atual, "categoria.foco" to g.foco)) conferir(q, e.texto, sobre(e.fundo, p.fundo), "#000000FF") }
+                av.paineis["canais"]?.let { p -> for ((q, e) in listOf("canal" to k.parado, "canal.atual" to k.atual, "canal.foco" to k.foco)) conferir(q, e.texto, sobre(e.fundo, p.fundo), "#000000FF") }
+                for ((q, par) in listOf("categoria" to (g.parado to g.foco), "canal" to (k.parado to k.foco)))
+                    if (par.first.fundo == par.second.fundo && par.first.borda == par.second.borda && vistos.add("foco/$q"))
+                        erro("FOCO_INVISIVEL", "Ao vivo: $q em foco fica igual a parada; mude fundo ou borda de $q.foco", "layout.aoVivo.$q.foco")
+            }
             val escala = r.foco["escala"].num() ?: 1.0
             val borda = r.foco["borda"].obj()?.get("largura").num() ?: 0.0
             val brilho = r.foco["brilho"].obj()?.get("intensidade").num() ?: 0.0

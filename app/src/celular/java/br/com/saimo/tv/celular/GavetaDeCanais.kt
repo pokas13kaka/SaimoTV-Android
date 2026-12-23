@@ -28,17 +28,19 @@ import coil3.load
  * [aoEscolher] recebe a lista da categoria escolhida e a posição do canal nela:
  * o player passa a trocar de canal (para cima/baixo) dentro dessa categoria.
  */
-class GavetaDeCanais(
+internal class GavetaDeCanais(
     private val contexto: Context,
     private val todos: () -> List<Channel>,
     private val numero: (Channel) -> Int?,
     private val aoEscolher: (lista: List<Channel>, indice: Int) -> Unit,
-) {
+    /** Tema com o Ao vivo em painéis: a gaveta veste a pintura do painel "canais". */
+    private val estilo: EstiloAoVivo? = null,
+) : ListaDoPlayer {
     private val d = contexto.resources.displayMetrics.density
     private fun dp(v: Float) = (v * d).toInt()
 
     /** Camada inteira (fundo escurecido + painel). Vai por cima de tudo no player. */
-    val vista: FrameLayout
+    override val vista: FrameLayout
     private val painel: LinearLayout
     private val pilulas: LinearLayout
     private val rolagemPilulas: HorizontalScrollView
@@ -48,7 +50,7 @@ class GavetaDeCanais(
     private var categoria: String = TODOS
     private var tocando: String? = null
 
-    val aberta: Boolean get() = vista.visibility == View.VISIBLE
+    override val aberta: Boolean get() = vista.visibility == View.VISIBLE
 
     init {
         val largura = minOf(dp(380f), (contexto.resources.displayMetrics.widthPixels * 0.86f).toInt())
@@ -61,7 +63,7 @@ class GavetaDeCanais(
         }
         painel = LinearLayout(contexto).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xF00B0E14.toInt())
+            estilo?.let { background = it.painel(it.t.paineis.getValue("canais")!!, it.meioDp()) } ?: setBackgroundColor(0xF00B0E14.toInt())
             isClickable = true
             setPadding(0, dp(14f), 0, 0)
         }
@@ -107,7 +109,7 @@ class GavetaDeCanais(
     }
 
     /** Abre com o canal que está tocando marcado e visível. */
-    fun abrir(canalAtual: Channel?, categoriaAtual: String?) {
+    override fun abrir(canalAtual: Channel?, categoriaAtual: String?) {
         tocando = canalAtual?.name
         categoria = categoriaAtual ?: TODOS
         montarPilulas()
@@ -119,28 +121,16 @@ class GavetaDeCanais(
         vista.animate().alpha(1f).setDuration(180).start()
     }
 
-    fun fechar() {
+    override fun fechar() {
         if (!aberta) return
         painel.animate().translationX(-painel.width.toFloat()).setDuration(160).start()
         vista.animate().alpha(0f).setDuration(160).withEndAction { vista.visibility = View.GONE }.start()
     }
 
     /** O canal mudou (deslizar, setas): a marcação acompanha se a gaveta estiver aberta. */
-    fun canalMudou(canal: Channel?) {
+    override fun canalMudou(canal: Channel?) {
         tocando = canal?.name
         if (aberta) adaptador.notifyDataSetChanged()
-    }
-
-    private fun nomesDasCategorias(canais: List<Channel>): List<String> = buildList {
-        add(TODOS)
-        if (canais.any { Favorites.contains(it.name) }) add(Categorias.FAVORITOS)
-        canais.map { Categorias.de(it) }.distinct().forEach { add(it) }
-    }
-
-    private fun canaisDa(cat: String, canais: List<Channel>): List<Channel> = when (cat) {
-        TODOS -> canais
-        Categorias.FAVORITOS -> canais.filter { Favorites.contains(it.name) }
-        else -> canais.filter { Categorias.de(it) == cat }
     }
 
     private fun montarPilulas() {
@@ -154,6 +144,7 @@ class GavetaDeCanais(
                 background = Ui.fundo(if (escolhida) Ui.ACENTO else Ui.CARTAO_CLARO, 18f, contexto)
                 setPadding(dp(14f), dp(7f), dp(14f), dp(7f))
                 Ui.tocavel(this)
+                estilo?.pilula(this, escolhida)
                 setOnClickListener {
                     categoria = nome
                     montarPilulas()
@@ -209,7 +200,7 @@ class GavetaDeCanais(
         override fun onBindViewHolder(h: Linha, pos: Int) {
             val canal = itens[pos]
             val atual = canal.name == tocando
-            h.itemView.background = if (atual) Ui.fundo(Ui.ACENTO_SUAVE, 0f, contexto) else null
+            if (estilo == null) run { h.itemView.background = if (atual) Ui.fundo(Ui.ACENTO_SUAVE, 0f, contexto) else null }
             h.nome.text = canal.name
             h.nome.setTextColor(if (atual) Ui.ACENTO else Ui.TEXTO)
             h.numero.text = numero(canal)?.toString().orEmpty()
@@ -218,6 +209,7 @@ class GavetaDeCanais(
             val logo = canal.logo
             if (logo.isNullOrBlank()) h.logo.setImageDrawable(null)
             else h.logo.load(logo) { listener(onSuccess = { _, _ -> h.inicial.visibility = View.INVISIBLE }) }
+            estilo?.linha(h.itemView, atual)
             h.agora.text = Epg.nowNext(canal.name)?.first?.title ?: Categorias.de(canal)
             h.itemView.setOnClickListener {
                 aoEscolher(itens, pos)
@@ -232,5 +224,17 @@ class GavetaDeCanais(
 
     companion object {
         const val TODOS = "\u0000todos"
+
+        fun nomesDasCategorias(canais: List<Channel>): List<String> = buildList {
+            add(TODOS)
+            if (canais.any { Favorites.contains(it.name) }) add(Categorias.FAVORITOS)
+            canais.map { Categorias.de(it) }.distinct().forEach { add(it) }
+        }
+
+        fun canaisDa(cat: String, canais: List<Channel>): List<Channel> = when (cat) {
+            TODOS -> canais
+            Categorias.FAVORITOS -> canais.filter { Favorites.contains(it.name) }
+            else -> canais.filter { Categorias.de(it) == cat }
+        }
     }
 }

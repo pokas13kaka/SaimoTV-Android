@@ -227,7 +227,7 @@ class AddonsTest {
         assertEquals(StremioProtocol.TipoStream.TORRENT_DEBRID, torrent.tipo)
         assertEquals("abcdef1234567890abcdef1234567890abcdef12", torrent.infoHash)
         assertEquals(0, torrent.fileIdx)
-        assertTrue(torrent.badges.contains("[Torrent / Debrid]"))
+        assertTrue(torrent.badges.contains("[Torrent]"))
 
         assertEquals(StremioProtocol.TipoStream.EXTERNO, streams[2].tipo)
         assertTrue(streams[2].badges.contains("[Externo]"))

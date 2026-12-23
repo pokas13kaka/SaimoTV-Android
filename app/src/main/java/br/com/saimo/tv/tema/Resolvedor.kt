@@ -60,6 +60,8 @@ data class TemaResolvido(
     val compat: List<String>,
 ) {
     /** Lugar do menu (seção 9.5); null = o de sempre. */
+    /** A tela Ao vivo em painéis; null = a de sempre. */
+    val aoVivo: AoVivoEmPaineis? get() = layout["aoVivo"] as? AoVivoEmPaineis
     val disposicao: Map<String, Any?>? get() = layout["menu"].obj()?.get("disposicao").obj()
 
     /** Medidas da grade de uma seção; null se o tema não mexeu nela. */
@@ -247,7 +249,8 @@ object Resolvedor {
         if (menu["posicao"] == "inferior" && ("tv" in gs || "computador" in gs)) menu["posicao"] = "lateral"
         menu["disposicao"] = Disposicao.menu(menu, "tv" in gs, cap.gradienteAoVivo, ::cor)
         menu["ocultar"] = menu["ocultar"].lista().orEmpty().filter { it != "ajustes" && it != "temas" }
-        val layout = linkedMapOf<String, Any?>("formaPadrao" to formaPadrao, "secoes" to secoes, "menu" to menu,
+        val layout = linkedMapOf<String, Any?>("formaPadrao" to formaPadrao, "secoes" to secoes, "menu" to menu, "fileiras" to Fileiras.resolver(lay["fileiras"]),
+            "aoVivo" to AoVivoEmPaineis.resolver(lay["aoVivo"], ::cor),
             "densidade" to escolha(lay["densidade"], listOf("compacta", "confortavel", "espacosa"), "confortavel"))
 
         // Materiais

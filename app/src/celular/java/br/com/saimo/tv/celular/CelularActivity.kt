@@ -300,7 +300,14 @@ class CelularActivity : AppCompatActivity() {
         miolo.addView(carregando, FrameLayout.LayoutParams(Ui.dp(this, 40f), Ui.dp(this, 40f), Gravity.CENTER))
         vazio = estadoVazio()
         miolo.addView(vazio, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
-        raiz.addView(miolo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        raiz.addView(miolo, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f).apply {
+            // A lista dentro do painel "canais" do tema.
+            aoVivoDoTema?.takeIf { colunasDeCanais == 0 }?.let {
+                miolo.setTag(R.id.temaArranjo, "aoVivo"); lista.clipToPadding = true; lista.setPadding(0, Ui.dp(this@CelularActivity, 8f), 0, Ui.dp(this@CelularActivity, 8f))
+                miolo.background = it.painel(it.t.paineis.getValue("canais")!!, it.meioDp())
+                val lado = Ui.dp(this@CelularActivity, 8f); setMargins(lado, Ui.dp(this@CelularActivity, 4f), lado, lado)
+            }
+        })
         return raiz
     }
 
@@ -392,6 +399,7 @@ class CelularActivity : AppCompatActivity() {
 
     override fun onStart() {
         super.onStart()
+        if (abaPedida >= 0) { trocarAba(abaPedida); abaPedida = -1 }
         ConnectCliente.assinar(ouvinteConnect)
         botaoControle?.atualizar()
         // Achar a TV na rede sozinho, sem a pessoa abrir o controle antes (Android 17 pede a permissão de rede local).
@@ -521,6 +529,7 @@ class CelularActivity : AppCompatActivity() {
             holder.v.text = if (nome == TODOS) getString(R.string.celular_todos) else nome
             holder.v.setTextColor(if (ativa) Ui.FUNDO else Ui.TEXTO)
             holder.v.background = Ui.fundo(if (ativa) Ui.ACENTO else Ui.CARTAO, 20f, holder.v.context)
+            aoVivoDoTema?.pilula(holder.v, ativa)
             holder.v.setOnClickListener {
                 secaoEscolhida = nome
                 marcada = nome
@@ -539,6 +548,9 @@ class CelularActivity : AppCompatActivity() {
     private val colunasDeCanais by lazy {
         br.com.saimo.tv.tema.Temas.resolvido(this, "inicio")?.let { br.com.saimo.tv.tema.Arranjo.canaisEmCartoes(it) } ?: 0
     }
+
+    /** Tema com o Ao vivo em painéis: aqui, em pé, as partes empilhadas usam a pintura deles. */
+    private val aoVivoDoTema by lazy { EstiloAoVivo.de(this) }
 
     private inner class CanaisAdapter : RecyclerView.Adapter<CanaisAdapter.Holder>() {
         var itens: List<Channel> = emptyList()
@@ -651,6 +663,7 @@ class CelularActivity : AppCompatActivity() {
             holder.nome.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, if (trancado) R.drawable.ic_lock else 0, 0)
             holder.nome.compoundDrawablePadding = Ui.dp(this@CelularActivity, 6f)
             holder.nome.compoundDrawableTintList = Ui.tingir(Ui.SECUNDARIO)
+            if (colunasDeCanais == 0) aoVivoDoTema?.linha(holder.itemView, false)
         }
 
         override fun getItemCount() = itens.size
@@ -658,6 +671,14 @@ class CelularActivity : AppCompatActivity() {
 
     companion object {
         private const val TODOS = "\u0000todos"
+
+        /** Aba pedida por outra tela (o menu dos painéis do player). */
+        private var abaPedida = -1
+        fun abrirNaAba(de: android.app.Activity, aba: Int) {
+            abaPedida = aba
+            de.startActivity(Intent(de, CelularActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            if (de !is CelularActivity) de.finish()
+        }
     }
 }
 
