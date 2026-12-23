@@ -2,6 +2,15 @@ package br.com.saimo.tv
 
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.text.TextUtils
+import android.view.Gravity
+import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -11,73 +20,42 @@ import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import coil3.load
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
 /**
- * A tela inicial.
- *
- * Antes eram dois cartões — TV ou filmes — e só depois de escolher se via
- * alguma coisa. Agora é o que toda TV faz: um menu no topo, o título focado em
- * destaque com a imagem dele ao fundo, e fileiras — o que a pessoa estava
- * vendo, os canais ao vivo agora, os favoritos e as novidades. Tudo a um OK.
- *
- * Continua sendo a tela que o sistema abre (o nome da classe é o que o
- * launcher guarda), e é ela que atende os links `saimo://` da tela inicial da
- * TV e da busca por voz.
+ * A tela inicial: "Continuar assistindo" compacto e os quatro cards.
+ * Também atende os links `saimo://` e a busca por voz.
  */
 @UnstableApi
 class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     override val aba = Aba.INICIO
-    override fun aoFocarMenu() = cabecalhoPadrao()
     override val aoMenuInicio: (() -> Unit) = { focarPrimeiro() }
 
 
     private lateinit var status: TextView
-    private lateinit var filas: RecyclerView
-    private lateinit var fundo: ImageView
-    private lateinit var titulo: TextView
-    private lateinit var meta: TextView
-    private lateinit var sinopse: TextView
+    private lateinit var conteudo: ScrollView
+    private lateinit var secaoContinuar: LinearLayout
+    private lateinit var cardTv: View
+    private lateinit var canaisTv: TextView
+    private lateinit var totalFavoritos: TextView
     private val atualizacao by lazy { OfertaDeAtualizacao(this) { mostrarStatus(it) } }
     private var jaIniciou = false
     private val handler = Handler(Looper.getMainLooper())
-    private val hora = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
     private var ultimoVoltar = 0L
     private var abertura: Abertura? = null
     private val depoisDaAbertura = mutableListOf<() -> Unit>()
-
-    private val adaptador by lazy {
-        Inicio.Adapter(escopo = lifecycleScope, capaDe = { t, s -> Generos.capa(t, s) },
-            aoFocar = { mostrarDestaque(it) })
-    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_escolha)
         status = findViewById(R.id.escolhaStatus)
-        filas = findViewById(R.id.inicioFilas)
-        fundo = findViewById(R.id.inicioFundo)
-        titulo = findViewById(R.id.inicioTitulo)
-        meta = findViewById(R.id.inicioMeta)
-        sinopse = findViewById(R.id.inicioSinopse)
-
-        filas.layoutManager = Inicio.Filas(this)
-        filas.adapter = adaptador
-        filas.setItemViewCacheSize(4)
-        cabecalhoPadrao()
+        conteudo = findViewById(R.id.inicioConteudo)
+        secaoContinuar = findViewById(R.id.inicioContinuar)
+        window.setBackgroundDrawable(ColorDrawable(COR_FUNDO))
+        montarCards()
 
         // A abertura entra antes de tudo e a tela carrega por baixo dela.
         if (Abertura.deveMostrar(intent, savedInstanceState)) {
@@ -95,9 +73,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 if (Remote.channels.isEmpty()) Remote.loadCached(this@EscolhaActivity)
             }
-            montarFilas()
-            Epg.carregarCache(this@EscolhaActivity)
-            montarFilas()
+            atualizarTela()
             // Primeira abertura (ou cache apagado): os endereços já estão ativos,
             // então baixa as listas sem a pessoa digitar nada.
             if (Remote.channels.isEmpty() && Enderecos.canais != null) {
@@ -107,7 +83,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
 
         // A versão nova é oferecida aqui, antes de qualquer vídeo começar.
-        filas.postDelayed({
+        conteudo.postDelayed({
             quandoAberturaAcabar { if (!isFinishing && Painel.dialogVisivel() == null) atualizacao.ofertar() }
         }, 2_500)
         lifecycleScope.launch(semDerrubar) { CanalNaTv.publicar(applicationContext) }
@@ -141,19 +117,13 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     override fun aoMudarListas() {
         lifecycleScope.launch(semDerrubar) {
             kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Remote.loadCached(this@EscolhaActivity) }
-            Epg.carregarCache(this@EscolhaActivity)
-            montarFilas()
+            atualizarTela()
         }
     }
 
     /** Roda já, ou assim que a abertura sair de cena. */
     private fun quandoAberturaAcabar(acao: () -> Unit) {
         if (abertura?.ativa == true) depoisDaAbertura += acao else acao()
-    }
-
-    private fun cabecalhoPadrao() {
-        painelDestaque.padrao(saudacao(), getString(R.string.escolha_titulo))
-        sinopse.text = getString(if (Vr.ativo) R.string.vr_inicio_dica else R.string.inicio_dica)
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -169,14 +139,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             // Voltando do player ou da ficha: o "continuar" mudou. O guia pode
             // ter saído da memória com o app em segundo plano.
             lifecycleScope.launch(semDerrubar) {
-                Epg.carregarCache(this@EscolhaActivity)
-                montarFilas()
+                atualizarTela()
             }
         }
         jaIniciou = true
     }
-
-    private var addonsVersaoVista = AddonsStore.versao.value
 
     // A sincronia da Conta Saimo terminou: o "Continuar assistindo" e os
     // favoritos trazidos de outro aparelho aparecem sem precisar sair da tela.
@@ -184,7 +151,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private val aoSincronizar: (Conta.Estado) -> Unit = { e ->
         if (!e.sincronizando && e.erro == null && e.sincronizadaEm > sincronizadaVista) {
             sincronizadaVista = e.sincronizadaEm
-            runOnUiThread { lifecycleScope.launch(semDerrubar) { montarFilas() } }
+            runOnUiThread { lifecycleScope.launch(semDerrubar) { atualizarTela() } }
         }
     }
 
@@ -192,13 +159,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         super.onResume()
         Connect.listener = this
         Connect.notificarMudancaDeEstado()
-        val atual = AddonsStore.versao.value
-        val sincronizou = Conta.estado.sincronizadaEm > sincronizadaVista
-        if (sincronizou) sincronizadaVista = Conta.estado.sincronizadaEm
-        if (atual != addonsVersaoVista || sincronizou) {
-            addonsVersaoVista = atual
-            lifecycleScope.launch(semDerrubar) { montarFilas() }
-        }
+        // Favoritos e "continuar" podem ter mudado em outra tela.
+        lifecycleScope.launch(semDerrubar) { atualizarTela() }
         Conta.assinar(aoSincronizar)
     }
 
@@ -227,7 +189,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         when (keyCode) {
             KeyEvent.KEYCODE_DPAD_UP -> {
                 val focado = currentFocus
-                if (focado == null || !filas.hasFocus()) {
+                if (focado == null || !conteudo.hasFocus()) {
                     MenuGlobal.focar(barraMenu, Aba.INICIO)
                     return true
                 }
@@ -250,7 +212,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     proximo.requestFocus(View.FOCUS_DOWN)
                     return true
                 }
-                filas.smoothScrollBy(0, 250)
+                conteudo.smoothScrollBy(0, 250)
                 return true
             }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
@@ -302,69 +264,133 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         startActivity(Intent(this, MainActivity::class.java))
     }
 
-    private fun focarPrimeiro(tentativas: Int = 10) {
-        filas.scrollToPosition(0)
-        filas.post {
-            val fileira = filas.findViewHolderForAdapterPosition(0)?.itemView
-            val capas = fileira?.findViewById<RecyclerView>(R.id.filaCapas)
-            if (capas?.getChildAt(0)?.requestFocus() == true) return@post
-            // A fileira ainda não desenhou as capas: tenta de novo no próximo
-            // quadro, em vez de largar o foco no menu.
-            if (tentativas > 0) filas.postDelayed({ focarPrimeiro(tentativas - 1) }, 60)
-            else if (vazioVisivel()) focarBotaoDoVazio()
-            else MenuGlobal.focar(barraMenu, Aba.INICIO)
-        }
+    private fun focarPrimeiro() {
+        if (vazioVisivel()) focarBotaoDoVazio()
+        else cardTv.post { cardTv.requestFocus() }
     }
 
-    // MARK: - Fileiras
+    // MARK: - Conteúdo
 
     private var primeiraVez = true
-    private val abertaEm = System.currentTimeMillis()
 
-    private suspend fun montarFilas() {
-        // O que é local (continuar, ao vivo, favoritos) entra antes das fichas:
-        // ler as fichas (3,7 MB) leva até 2 s num TV Box lento, e a tela
-        // ficava vazia esse tempo todo. As capas dos destaques chegam depois.
-        if (!Generos.prontos) {
-            val locais = listOfNotNull(continuar(), aoVivo(), favoritos())
-            if (locais.isNotEmpty()) mostrarFilas(locais)
-            Generos.carregar(this)
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    /** Contorno discreto; no foco, borda branca grossa. */
+    private fun fundoDoCard() = StateListDrawable().apply {
+        fun forma(cor: Int, borda: Int, largura: Int) = GradientDrawable().apply {
+            setColor(cor)
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(largura), borda)
         }
-        val lista = mutableListOf<Inicio.Fila>()
-        continuar()?.let { lista += it }
-        aoVivo()?.let { lista += it }
-        favoritos()?.let { lista += it }
-        for (fila in Destaques.filas(this)) {
-            val cartoes = fila.itens.map { cartaoDe(it) }
-            if (cartoes.isNotEmpty()) lista += Inicio.Fila(fila.titulo, cartoes)
-        }
-        if (AddonsStore.temAtivo()) {
-            for (fila in AddonsService.carregarFilasCatalogo(this)) {
-                if (fila.cartoes.isNotEmpty()) lista += fila
-            }
-        }
-        addonsVersaoVista = AddonsStore.versao.value
-        mostrarFilas(lista)
+        addState(intArrayOf(android.R.attr.state_focused), forma(0xFF2C2E36.toInt(), Color.WHITE, 3))
+        addState(intArrayOf(android.R.attr.state_pressed), forma(0xFF2C2E36.toInt(), Color.WHITE, 2))
+        addState(intArrayOf(), forma(COR_FUNDO, 0xFF5A5D66.toInt(), 1))
     }
 
-    private fun mostrarFilas(lista: List<Inicio.Fila>) {
-        if (isFinishing || isDestroyed) return
-        if (lista.isEmpty()) {
-            val temFonte = Enderecos.temAlgum || MinhasListas.todas().isNotEmpty() || AddonsStore.temAtivo()
-            mostrarVazio(getString(if (temFonte) R.string.vazio_falhou else R.string.vazio_inicio))
-            cabecalhoPadrao()
-            // Atrás da abertura animada o foco não chega; quando ela sai, vai ao botão.
-            quandoAberturaAcabar { focarBotaoDoVazio() }
-        } else esconderVazio()
-        // Refazer as fileiras recria as capas e o foco escaparia para o menu.
-        // Nos primeiros segundos (a pessoa ainda não mexeu), ele volta à
-        // primeira capa; depois disso, fica onde a pessoa deixou.
-        val devolver = primeiraVez || (filas.hasFocus() && System.currentTimeMillis() - abertaEm < 8_000)
-        adaptador.trocar(br.com.saimo.tv.tema.Fileiras.doTema(this, lista) { it.titulo })
-        if (devolver) {
-            primeiraVez = false
-            filas.post { focarPrimeiro() }
+    private fun texto(valor: String, tamanho: Float, cor: Int = Color.WHITE) = TextView(this).apply {
+        text = valor
+        textSize = tamanho
+        setTextColor(cor)
+        gravity = Gravity.CENTER
+    }
+
+    /** Monta um card e devolve a linha de baixo, para a contagem. */
+    private fun card(nome: String, icone: Int, aoClicar: () -> Unit): Pair<View, TextView> {
+        val detalhe = texto("", 14f, 0xFFB4B7C2.toInt())
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            background = fundoDoCard()
+            isFocusable = true
+            isClickable = true
+            setOnClickListener { aoClicar() }
+            addView(ImageView(this@EscolhaActivity).apply {
+                setImageResource(icone)
+                imageTintList = ColorStateList.valueOf(Color.WHITE)
+            }, LinearLayout.LayoutParams(dp(40), dp(40)))
+            addView(texto(nome, 20f))
+            addView(detalhe)
         }
+        val linha = findViewById<LinearLayout>(R.id.inicioCards)
+        linha.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            .apply { marginStart = dp(6); marginEnd = dp(6) })
+        return card to detalhe
+    }
+
+    private fun montarCards() {
+        val (tv, canais) = card("TV ao vivo", R.drawable.ic_live_tv) { abrirAoVivo() }
+        cardTv = tv
+        canaisTv = canais
+        card("Filmes", R.drawable.ic_movie) { startActivity(PaginaActivity.intent(this, "filmes")) }
+        card("Séries", R.drawable.ic_list) { startActivity(PaginaActivity.intent(this, "series")) }
+        totalFavoritos = card(getString(R.string.vod_favoritos), R.drawable.ic_star) {
+            startActivity(GradeActivity.intent(this, GradeActivity.FAVORITOS))
+        }.second
+    }
+
+    private fun atualizarTela() {
+        if (isFinishing || isDestroyed) return
+        val canais = MinhasListas.somar(Remote.channels, false)
+        canaisTv.text = if (canais.isEmpty()) "" else "${canais.size} canais"
+        val favoritos = canais.count { Favorites.contains(it.name) } + VodFavoritos.lista(this).size
+        totalFavoritos.text = favoritos.toString()
+        mostrarContinuar()
+
+        val temFonte = Enderecos.temAlgum || MinhasListas.todas().isNotEmpty() || AddonsStore.temAtivo()
+        if (!temFonte) {
+            // Esconde o conteúdo para o aviso não ficar por cima dos cards.
+            conteudo.visibility = View.INVISIBLE
+            mostrarVazio(getString(R.string.vazio_inicio))
+            quandoAberturaAcabar { focarBotaoDoVazio() }
+        } else {
+            esconderVazio()
+            conteudo.visibility = View.VISIBLE
+            if (primeiraVez) {
+                primeiraVez = false
+                quandoAberturaAcabar { focarPrimeiro() }
+            }
+        }
+    }
+
+    /** Fileira compacta: só o nome e a barra de progresso, sem capa. */
+    private fun mostrarContinuar() {
+        val linha = findViewById<LinearLayout>(R.id.inicioContinuarLista)
+        val tinhaFoco = linha.hasFocus()
+        linha.removeAllViews()
+        val cartoes = continuar()?.cartoes.orEmpty()
+        secaoContinuar.visibility = if (cartoes.isEmpty()) View.GONE else View.VISIBLE
+        for (cartao in cartoes) {
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(14), dp(8), dp(14), dp(8))
+                background = fundoDoCard()
+                isFocusable = true
+                isClickable = true
+                setOnClickListener { cartao.aoEscolher() }
+                setOnLongClickListener { cartao.aoMenu?.invoke(); true }
+                setOnKeyListener { _, codigo, evento ->
+                    if (codigo == KeyEvent.KEYCODE_MENU && evento.action == KeyEvent.ACTION_DOWN) {
+                        cartao.aoMenu?.invoke()
+                        true
+                    } else false
+                }
+                addView(texto("▶  " + cartao.titulo, 14f).apply {
+                    gravity = Gravity.START
+                    maxLines = 2
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                addView(ProgressBar(this@EscolhaActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 1000
+                    progress = ((cartao.progresso ?: 0f) * 1000).toInt()
+                    progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4))
+                    .apply { topMargin = dp(6) })
+            }
+            linha.addView(item, LinearLayout.LayoutParams(dp(180), dp(68))
+                .apply { marginStart = dp(6); marginEnd = dp(6) })
+        }
+        if (tinhaFoco) linha.getChildAt(0)?.requestFocus() ?: focarPrimeiro()
     }
 
     private fun continuar(): Inicio.Fila? {
@@ -385,12 +411,12 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                         alvo?.let { Painel.Item(getString(R.string.inicio_abrir_ficha), icone = R.drawable.ic_info) { FichaActivity.abrir(this, it) } },
                         Painel.Item(getString(R.string.inicio_remover_continuar)) {
                             Progresso.esquecer(this, a)
-                            lifecycleScope.launch(semDerrubar) { montarFilas() }
+                            lifecycleScope.launch(semDerrubar) { atualizarTela() }
                         }))
                 },
                 aoRemover = {
                     Progresso.esquecer(this, a)
-                    lifecycleScope.launch(semDerrubar) { montarFilas() }
+                    lifecycleScope.launch(semDerrubar) { atualizarTela() }
                 },
             ) {
                 if (alvo != null) {
@@ -402,75 +428,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             }
         })
     }
-
-    /** Os canais favoritos — ou os abertos — com o que passa agora. */
-    private fun aoVivo(): Inicio.Fila? {
-        val todos = MinhasListas.somar(Remote.channels, false)
-        if (todos.isEmpty()) return null
-        val ultimo = todos.firstOrNull { it.name == Preferencias.ultimoCanal }
-        val favoritos = todos.filter { Favorites.contains(it.name) }
-        val escolhidos = (listOfNotNull(ultimo) + favoritos.ifEmpty {
-            // Sem favoritos: a TV aberta; e, se a lista não tem (as listas da
-            // própria pessoa), os primeiros canais dela.
-            todos.filter { Categorias.de(it) == "TV Aberta" }.ifEmpty { todos }
-        }).distinct().take(16)
-        val agora = System.currentTimeMillis()
-        return Inicio.Fila(getString(R.string.inicio_ao_vivo_agora), escolhidos.map { canal ->
-            val programa = Epg.nowNext(canal.name, agora)?.first
-            Inicio.Cartao(
-                titulo = canal.name,
-                capa = canal.logo.orEmpty(),
-                inicial = canal.name.take(1).uppercase(),
-                progresso = programa?.progress(agora),
-                subtitulo = programa?.title,
-            ) {
-                startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_CANAL, canal.name))
-            }
-        }, Inicio.Tipo.LARGO)
-    }
-
-    private fun favoritos(): Inicio.Fila? {
-        val itens = VodFavoritos.lista(this)
-        if (itens.isEmpty()) return null
-        return Inicio.Fila(getString(R.string.vod_favoritos), itens.map { item ->
-            val alvo = Alvo(item.titulo, item.serie, item.letra, item.ano)
-            Inicio.Cartao(
-                titulo = item.nomeCompleto, capa = "", inicial = item.titulo.take(1).uppercase(),
-                procurarCapa = item.serie, alvo = alvo,
-                aoMenu = { alternarFavorito(alvo) },
-            ) {
-                // Nome e tipo do acervo (o favorito pode ter vindo de outro aparelho com o ano no nome).
-                lifecycleScope.launch(semDerrubar) {
-                    val certo = VodFavoritos.casar(this@EscolhaActivity, listOf(item)).first()
-                    FichaActivity.abrir(this@EscolhaActivity, Alvo(certo.titulo, certo.serie, certo.letra, certo.ano))
-                }
-            }
-        })
-    }
-
-    private fun cartaoDe(item: Destaques.Item): Inicio.Cartao {
-        val alvo = Alvo(item.titulo, item.serie, item.letra, item.ano,
-            colecao = if (item.daColecao) item.colecao else "")
-        return Inicio.Cartao(
-            titulo = item.titulo, capa = item.capa, inicial = item.titulo.take(1).uppercase(), trailer = item.trailer,
-            progresso = if (item.serie) null else Progresso.fracao(this, Progresso.chaveFilme(item.titulo)),
-            alvo = alvo,
-            aoMenu = if (item.daColecao) null else ({ alternarFavorito(alvo) }),
-        ) { FichaActivity.abrir(this, alvo) }
-    }
-
-    private fun alternarFavorito(alvo: Alvo) {
-        val marcado = VodFavoritos.alternar(this, VodFavoritos.Item(alvo.titulo, alvo.serie, alvo.letra, alvo.ano))
-        Toast.makeText(this, if (marcado) R.string.vod_ficha_favorito else R.string.inicio_desfavoritar,
-            Toast.LENGTH_SHORT).show()
-        lifecycleScope.launch(semDerrubar) { montarFilas() }
-    }
-
-    // MARK: - Destaque
-
-    private val painelDestaque by lazy { Destaque(this, lifecycleScope, fundo, titulo, meta, sinopse) { it.aoEscolher() } }
-
-    private fun mostrarDestaque(cartao: Inicio.Cartao) = painelDestaque.mostrar(cartao)
 
     // MARK: - Teclas
 
@@ -489,7 +446,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 // Primeiro VOLTAR sobe para o menu; o segundo, de lá, pede
                 // confirmação — sair do app sem querer é o erro mais comum.
                 if (!MenuGlobal.temFoco(barraMenu)) {
-                    filas.scrollToPosition(0)
+                    conteudo.scrollTo(0, 0)
                     MenuGlobal.focar(barraMenu, Aba.INICIO)
                     return true
                 }
@@ -523,22 +480,14 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
     }
 
-    /** "Boa noite" às dez da noite: a abertura fala como gente. */
-    private fun saudacao(): String {
-        val h = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
-        return getString(when (h) {
-            in 5..11 -> R.string.escolha_bom_dia
-            in 12..17 -> R.string.escolha_boa_tarde
-            else -> R.string.escolha_boa_noite
-        })
-    }
-
     private fun mostrarStatus(texto: String) {
         status.text = texto
         status.visibility = View.VISIBLE
     }
 
     companion object {
+        private val COR_FUNDO = 0xFF17181C.toInt()
+
         /** Volta à tela inicial, fechando o que estiver por cima dela. */
         fun voltar(context: Context) = context.startActivity(Intent(context, EscolhaActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))

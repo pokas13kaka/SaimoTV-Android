@@ -35,13 +35,13 @@ enum class Aba { INICIO, AO_VIVO, EVENTOS, ON_DEMAND, FAVORITOS, RADIOS, EXTRAS,
 @UnstableApi
 object MenuGlobal {
 
-    fun criar(tela: Activity, atual: Aba, aoFocar: (() -> Unit)? = null, aoInicio: (() -> Unit)? = null, emPainel: br.com.saimo.tv.tema.LugarDoMenu? = null): View {
+    fun criar(tela: Activity, atual: Aba, aoFocar: (() -> Unit)? = null, aoInicio: (() -> Unit)? = null): View {
         val d = tela.resources.displayMetrics.density
         // Acessibilidade: o menu cresce junto com o texto (até 1,45x) e, ampliado, as abas ficam só com texto para sobrar espaço.
         val k = TamanhoDaTela.escalas[TamanhoDaTela.nivel(tela)].coerceAtLeast(1f)
         val ampliado = k > 1f
         // Tema que põe o menu em outro lugar (embaixo, dos lados, solto num canto).
-        val lugar = emPainel ?: br.com.saimo.tv.tema.LugarDoMenu.de(tela)
+        val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(tela)
         val emPe = lugar?.vertical == true
         val t = k * (lugar?.escala ?: 1f)
         val barra = LinearLayout(tela).apply {
@@ -56,6 +56,8 @@ object MenuGlobal {
                 else -> margens(40, 6, 40, 14)
             }
             lugar?.fundo()?.let { background = it }
+            // Menu lateral: cinza um pouco mais claro que o fundo da inicial.
+            if (emPe) setBackgroundColor(0xFF202127.toInt())
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         }
         // O perfil ativo no lugar do ícone do app: o avatar leva à troca de perfil.
@@ -94,7 +96,6 @@ object MenuGlobal {
         val abas = LinearLayout(tela).apply {
             orientation = if (emPe) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
             id = R.id.menuGlobalAbas
-            emPainel?.let { setTag(R.id.temaEstiloDoMenu, it.estilo) }
             // Menu preso à beirada: as abas se alinham dentro dele.
             if (lugar != null && !lugar.flutuante) {
                 gravity = lugar.gravidade()
@@ -108,19 +109,19 @@ object MenuGlobal {
         val itens = listOf(
             Triple(Aba.BUSCAR, R.string.menu_buscar, R.drawable.ic_search),
             Triple(Aba.INICIO, R.string.menu_inicio, R.drawable.ic_home),
-            Triple(Aba.AO_VIVO, R.string.menu_ao_vivo, R.drawable.ic_live_tv),
             Triple(Aba.EVENTOS, R.string.menu_eventos, R.drawable.ic_football),
-            Triple(Aba.ON_DEMAND, R.string.menu_on_demand, R.drawable.ic_movie),
-            Triple(Aba.FAVORITOS, R.string.vod_favoritos, R.drawable.ic_star),
             Triple(Aba.RADIOS, R.string.menu_radios, R.drawable.ic_radio),
             Triple(Aba.EXTRAS, R.string.vod_extras, R.drawable.ic_more),
-            Triple(Aba.APOIE, R.string.menu_apoie, R.drawable.ic_favorite),
             Triple(Aba.AJUSTES, R.string.menu_ajustes, R.drawable.ic_settings)
         )
 
         for ((aba, texto, icone) in itens) {
             abas.addView(TextView(tela).apply {
-                text = tela.getString(texto)
+                text = when (aba) {
+                    Aba.EVENTOS -> "Jogos do dia"
+                    Aba.AJUSTES -> "Configurações"
+                    else -> tela.getString(texto)
+                }
                 tag = aba
                 // Dez abas com a Apoie: tamanho e folga medidos para caber em 960 dp.
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f * t) // dip: segue a escala própria do menu, não o fontScale
@@ -136,7 +137,7 @@ object MenuGlobal {
                 // Eventos escondido em Ajustes > O que mostrar: a aba some.
                 if (aba == Aba.EVENTOS) visibility = if (OnDemandFiltro.eventosVisiveis(tela)) View.VISIBLE else View.GONE
                 if (emPe) {
-                    val soIcones = lugar!!.estilo == "icones" || aba == Aba.AJUSTES
+                    val soIcones = lugar!!.estilo == "icones"
                     setPadding((12 * d).toInt(), (6 * t * d).toInt(), (if (soIcones) 6 else 14).let { (it * d).toInt() }, (6 * t * d).toInt())
                     layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = lugar.espacamento }
@@ -146,7 +147,7 @@ object MenuGlobal {
                         ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = lugar?.espacamento ?: (1 * d).toInt() }
                 }
                 when {
-                    aba == Aba.AJUSTES -> Icones.so(this, icone)
+                    aba == Aba.AJUSTES && !emPe -> Icones.so(this, icone)
                     icone != 0 && !ampliado -> Icones.inicio(this, icone)
                 }
                 setOnFocusChangeListener { _, foco -> if (foco) aoFocar?.invoke() }
