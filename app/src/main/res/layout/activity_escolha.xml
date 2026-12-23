@@ -1,88 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A tela inicial: menu no topo, o título focado em destaque com a imagem
-     dele ao fundo, e as fileiras embaixo — o jeito de toda TV. -->
+<!-- Tela inicial: "Continuar assistindo" em cima e os cards embaixo, em
+     sequência, para nada ficar um por cima do outro. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@android:color/transparent">
+    android:background="#17181C">
 
-    <!-- Imagem do título focado e os degradês que a escurecem: aparecem
-         juntos, e sem título focado fica só o fundo do app. -->
-    <FrameLayout
-        android:id="@+id/inicioFundoGrupo"
+    <ScrollView
+        android:id="@+id/inicioConteudo"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:alpha="0">
-        <ImageView
-            android:id="@+id/inicioFundo"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@null"
-            android:scaleType="centerCrop" />
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_destaque_lado" />
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:background="@drawable/bg_destaque_baixo" />
-    </FrameLayout>
+        android:layout_height="match_parent">
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="match_parent"
-        android:clipChildren="false"
-        android:orientation="vertical">
-
-        <!-- O destaque: o que está focado agora. -->
         <LinearLayout
-            android:id="@+id/inicioDestaque"
-            android:layout_width="620dp"
-            android:layout_height="150dp"
-            android:layout_marginStart="56dp"
-            android:layout_marginTop="4dp"
-            android:orientation="vertical">
-            <TextView
-                android:id="@+id/inicioTitulo"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="@color/text_primary"
-                android:textSize="32sp" />
-            <TextView
-                android:id="@+id/inicioMeta"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/accent"
-                android:textSize="17sp" />
-            <TextView
-                android:id="@+id/inicioSinopse"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:ellipsize="end"
-                android:lineSpacingMultiplier="1.15"
-                android:maxLines="2"
-                android:textColor="#D9FFFFFF"
-                android:textSize="16sp" />
-        </LinearLayout>
-
-        <br.com.saimo.tv.ListaSemFuga
-            android:id="@+id/inicioFilas"
             android:layout_width="match_parent"
-            android:layout_height="0dp"
-            android:layout_weight="1"
-            android:clipChildren="true"
-            android:clipToPadding="false"
-            android:paddingStart="30dp"
-            android:paddingBottom="120dp" />
-    </LinearLayout>
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <LinearLayout
+                android:id="@+id/inicioContinuar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="32dp"
+                android:orientation="vertical"
+                android:visibility="gone">
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:layout_marginBottom="10dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Continuar assistindo"
+                    android:textColor="#FFFFFF"
+                    android:textSize="18sp" />
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:scrollbars="none">
+                    <LinearLayout
+                        android:id="@+id/inicioContinuarLista"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/inicioCards"
+                android:layout_width="match_parent"
+                android:layout_height="140dp"
+                android:orientation="horizontal" />
+        </LinearLayout>
+    </ScrollView>
 
     <TextView
         android:id="@+id/escolhaStatus"
