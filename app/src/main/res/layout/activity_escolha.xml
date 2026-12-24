@@ -4,31 +4,34 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#17181C">
+    android:clipChildren="false">
 
     <ScrollView
         android:id="@+id/inicioConteudo"
         android:layout_width="match_parent"
-        android:layout_height="match_parent">
+        android:layout_height="match_parent"
+        android:clipChildren="false">
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="24dp">
+            android:padding="16dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <LinearLayout
                 android:id="@+id/inicioContinuar"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="32dp"
+                android:layout_marginBottom="14dp"
                 android:orientation="vertical"
                 android:visibility="gone">
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
-                    android:layout_marginBottom="10dp"
+                    android:layout_marginBottom="6dp"
                     android:fontFamily="sans-serif-medium"
                     android:text="Continuar assistindo"
                     android:textColor="#FFFFFF"
@@ -48,8 +51,8 @@
             <LinearLayout
                 android:id="@+id/inicioCards"
                 android:layout_width="match_parent"
-                android:layout_height="140dp"
-                android:layout_marginTop="96dp"
+                android:layout_height="200dp"
+                android:clipChildren="false"
                 android:orientation="horizontal" />
         </LinearLayout>
     </ScrollView>
@@ -60,7 +63,7 @@
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|center_horizontal"
         android:layout_marginBottom="28dp"
-        android:background="@android:color/transparent"
+        android:background="@drawable/bg_card"
         android:paddingStart="18dp"
         android:paddingTop="8dp"
         android:paddingEnd="18dp"
