@@ -606,36 +606,8 @@ open class PaginaActivity : TelaComMenu() {
         return if (v in 1900..anoMaximo) v else 0
     }
 
-    private fun continuar(): Inicio.Fila? {
-        val itens = Progresso.emAndamento(this).filter { a ->
-            val e = a.endereco ?: return@filter false
-            when (tipo) {
-                TODOS -> true
-                GradeActivity.FILMES -> !e.serie
-                GradeActivity.SERIES -> e.serie && e.colecao.isEmpty()
-                GradeActivity.NOVELAS -> CategoriasVod.tem(e.alvo.titulo, e.serie, CategoriasVod.NOVELA)
-                GradeActivity.KIDS -> CategoriasVod.tem(e.alvo.titulo, e.serie, CategoriasVod.KIDS)
-                else -> e.colecao == tipo || (e.colecao.isEmpty() && categoria?.let { CategoriasVod.tem(e.alvo.titulo, e.serie, it) } == true)
-            }
-        }
-        if (itens.isEmpty()) return null
-        return Inicio.Fila(getString(R.string.vod_continuar), itens.map { a ->
-            val alvo = a.endereco!!.alvo
-            Inicio.Cartao(
-                a.rotulo, "", a.titulo.take(1).uppercase(), progresso = a.fracao,
-                procurarCapa = a.serie, nomeDaCapa = a.titulo, alvo = alvo,
-                aoMenu = {
-                    Painel.mostrar(atual(), a.rotulo, listOf(
-                        Painel.Item(getString(R.string.inicio_abrir_ficha), icone = R.drawable.ic_info) { FichaActivity.abrir(atual(), alvo) },
-                        Painel.Item(getString(R.string.inicio_remover_continuar)) { tirarDoContinuar(a) }))
-                },
-                aoRemover = { tirarDoContinuar(a) },
-            ) {
-                val (t, e) = if (a.terminado) a.temporada to a.episodio + 1 else a.temporada to a.episodio
-                PlayerActivity.abrir(atual(), alvo, t, e)
-            }
-        })
-    }
+    /** "Continue assistindo" aparece só na tela inicial. */
+    private fun continuar(): Inicio.Fila? = null
 
     private fun cartao(alvo: Alvo, capa: String, trailer: String = "") = Inicio.Cartao(
         titulo = alvo.nomeCompleto, capa = capa, inicial = alvo.titulo.take(1).uppercase(),

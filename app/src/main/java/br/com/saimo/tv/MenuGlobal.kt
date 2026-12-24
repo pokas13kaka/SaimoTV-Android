@@ -388,7 +388,7 @@ abstract class TelaComMenu : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.setBackgroundDrawableResource(R.drawable.fundo_app)
+        window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF17181C.toInt()))
     }
 
     /** O título do cabeçalho no celular (nulo: só o voltar; o layout já traz o título). */
