@@ -35,6 +35,8 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
 
     companion object {
         private const val TERMO = "busca.termo"
+        private var vigiando = false
+
         fun abrir(context: Context, termo: String? = null) =
             context.startActivity(Intent(context, BuscaActivity::class.java).putExtra(TERMO, termo))
     }
@@ -59,6 +61,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_busca)
+        registrarErro()
         campo = findViewById(R.id.buscaTermo)
         estado = findViewById(R.id.buscaEstado)
         resultados = findViewById(R.id.buscaResultados)
@@ -353,6 +356,29 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
      * Espera a pessoa parar de digitar um instante — uma busca por letra em
      * cinquenta mil títulos travaria um TV Box — e cancela a anterior.
      */
+    /** Diagnóstico temporário: guarda o erro que fechou o app e mostra ao voltar à busca. */
+    private fun registrarErro() {
+        val guardado = applicationContext.getSharedPreferences("erro_busca", Context.MODE_PRIVATE)
+        guardado.getString("texto", null)?.let { texto ->
+            android.app.AlertDialog.Builder(this)
+                .setTitle("Erro anterior (tire uma foto)")
+                .setMessage(texto)
+                .setPositiveButton("OK", null)
+                .show()
+            guardado.edit().remove("texto").apply()
+        }
+        if (vigiando) return
+        vigiando = true
+        val anterior = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { linha, erro ->
+            var causa: Throwable = erro
+            while (true) causa = causa.cause ?: break
+            val texto = causa.toString().take(300) + "\n\n" + causa.stackTrace.take(12).joinToString("\n")
+            guardado.edit().putString("texto", texto).commit()
+            anterior?.uncaughtException(linha, erro)
+        }
+    }
+
     private fun atualizar(imediato: Boolean = false) {
         val e = campo as? android.widget.EditText
         if (e == null) campo.text = digitado
