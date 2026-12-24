@@ -23,6 +23,7 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.launch
+import coil3.load
 
 /**
  * A tela inicial: "Continuar assistindo" compacto e os quatro cards.
@@ -352,18 +353,18 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
     }
 
-    /** Fileira compacta: só o nome e a barra de progresso, sem capa. */
+    /** Miniaturas horizontais no "Continuar assistindo", sem alterar a ação original. */
     private fun mostrarContinuar() {
         val linha = findViewById<LinearLayout>(R.id.inicioContinuarLista)
         val tinhaFoco = linha.hasFocus()
         linha.removeAllViews()
         val cartoes = continuar()?.cartoes.orEmpty()
         secaoContinuar.visibility = if (cartoes.isEmpty()) View.GONE else View.VISIBLE
+
         for (cartao in cartoes) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(14), dp(8), dp(14), dp(8))
+                setPadding(dp(4), dp(4), dp(4), dp(4))
                 background = fundoDoCard()
                 isFocusable = true
                 isClickable = true
@@ -375,19 +376,46 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                         true
                     } else false
                 }
-                addView(texto("▶  " + cartao.titulo, 14f).apply {
-                    gravity = Gravity.START
-                    maxLines = 2
-                    ellipsize = TextUtils.TruncateAt.END
-                })
-                addView(ProgressBar(this@EscolhaActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
-                    max = 1000
-                    progress = ((cartao.progresso ?: 0f) * 1000).toInt()
-                    progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
-                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4))
-                    .apply { topMargin = dp(6) })
             }
-            linha.addView(item, LinearLayout.LayoutParams(dp(180), dp(68))
+
+            val quadro = android.widget.FrameLayout(this).apply {
+                background = fundoDoCard()
+                clipToOutline = true
+            }
+            val imagem = ImageView(this).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = cartao.titulo
+                val url = Generos.capa(
+                    cartao.nomeDaCapa ?: cartao.titulo,
+                    cartao.procurarCapa ?: false
+                )
+                if (!url.isNullOrBlank()) load(url)
+            }
+            quadro.addView(imagem, android.widget.FrameLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
+            ))
+
+            val progresso = ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal
+            ).apply {
+                max = 1000
+                progress = ((cartao.progresso ?: 0f) * 1000).toInt()
+                progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
+                progressBackgroundTintList = ColorStateList.valueOf(0x99000000.toInt())
+            }
+            quadro.addView(progresso, android.widget.FrameLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(4), Gravity.BOTTOM
+            ))
+
+            item.addView(quadro, LinearLayout.LayoutParams(dp(196), dp(110)))
+            item.addView(texto(cartao.titulo, 12f).apply {
+                gravity = Gravity.START
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(3), dp(5), dp(3), 0)
+            }, LinearLayout.LayoutParams(dp(196), LinearLayout.LayoutParams.WRAP_CONTENT))
+
+            linha.addView(item, LinearLayout.LayoutParams(dp(204), dp(146))
                 .apply { marginStart = dp(6); marginEnd = dp(6) })
         }
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus() ?: focarPrimeiro()
