@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.StateListDrawable
 import android.text.TextUtils
@@ -23,7 +22,6 @@ import android.widget.Toast
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.launch
-import coil3.load
 
 /**
  * A tela inicial: "Continuar assistindo" compacto e os quatro cards.
@@ -55,7 +53,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         status = findViewById(R.id.escolhaStatus)
         conteudo = findViewById(R.id.inicioConteudo)
         secaoContinuar = findViewById(R.id.inicioContinuar)
-        window.setBackgroundDrawable(ColorDrawable(COR_FUNDO))
+        window.setBackgroundDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
+            intArrayOf(0xFF0E1A22.toInt(), 0xFF14262E.toInt(), 0xFF17181C.toInt())))
         montarCards()
 
         // A abertura entra antes de tudo e a tela carrega por baixo dela.
@@ -276,16 +275,16 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
-    /** Contorno discreto; no foco, borda branca grossa. */
+    /** Vidro escuro; no foco, contorno turquesa. */
     private fun fundoDoCard() = StateListDrawable().apply {
-        fun forma(cor: Int, borda: Int, largura: Int) = GradientDrawable().apply {
-            setColor(cor)
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(largura), borda)
-        }
-        addState(intArrayOf(android.R.attr.state_focused), forma(0xFF2C2E36.toInt(), Color.WHITE, 3))
-        addState(intArrayOf(android.R.attr.state_pressed), forma(0xFF2C2E36.toInt(), Color.WHITE, 2))
-        addState(intArrayOf(), forma(COR_FUNDO, 0xFF5A5D66.toInt(), 1))
+        fun forma(cima: Long, baixo: Long, borda: Long, largura: Int) =
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(cima.toInt(), baixo.toInt())).apply {
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(largura), borda.toInt())
+            }
+        addState(intArrayOf(android.R.attr.state_focused), forma(0x40FFFFFF, 0x404FE3D1, 0xFF4FE3D1, 3))
+        addState(intArrayOf(android.R.attr.state_pressed), forma(0x40FFFFFF, 0x404FE3D1, 0xFF4FE3D1, 2))
+        addState(intArrayOf(), forma(0x22FFFFFF, 0x0DFFFFFF, 0x33FFFFFF, 1))
     }
 
     private fun texto(valor: String, tamanho: Float, cor: Int = Color.WHITE) = TextView(this).apply {
@@ -300,17 +299,22 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val detalhe = texto("", 14f, 0xFFB4B7C2.toInt())
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.BOTTOM or Gravity.START
+            setPadding(dp(18), dp(18), dp(18), dp(18))
             background = fundoDoCard()
+            setOnFocusChangeListener { v, foco ->
+                val escala = if (foco) 1.06f else 1f
+                v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
+            }
             isFocusable = true
             isClickable = true
             setOnClickListener { aoClicar() }
             addView(ImageView(this@EscolhaActivity).apply {
                 setImageResource(icone)
                 imageTintList = ColorStateList.valueOf(Color.WHITE)
-            }, LinearLayout.LayoutParams(dp(40), dp(40)))
-            addView(texto(nome, 20f))
-            addView(detalhe)
+            }, LinearLayout.LayoutParams(dp(48), dp(48)).apply { bottomMargin = dp(14) })
+            addView(texto(nome, 22f).apply { gravity = Gravity.START })
+            addView(detalhe.apply { gravity = Gravity.START })
         }
         val linha = findViewById<LinearLayout>(R.id.inicioCards)
         linha.addView(card, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
@@ -353,18 +357,18 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
     }
 
-    /** Miniaturas horizontais no "Continuar assistindo", sem alterar a ação original. */
+    /** Fileira compacta: só o nome e a barra de progresso, sem capa. */
     private fun mostrarContinuar() {
         val linha = findViewById<LinearLayout>(R.id.inicioContinuarLista)
         val tinhaFoco = linha.hasFocus()
         linha.removeAllViews()
         val cartoes = continuar()?.cartoes.orEmpty()
         secaoContinuar.visibility = if (cartoes.isEmpty()) View.GONE else View.VISIBLE
-
         for (cartao in cartoes) {
             val item = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(dp(4), dp(4), dp(4), dp(4))
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(dp(12), dp(4), dp(12), dp(4))
                 background = fundoDoCard()
                 isFocusable = true
                 isClickable = true
@@ -376,46 +380,19 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                         true
                     } else false
                 }
+                addView(texto("▶  " + cartao.titulo, 14f).apply {
+                    gravity = Gravity.START
+                    maxLines = 1
+                    ellipsize = TextUtils.TruncateAt.END
+                })
+                addView(ProgressBar(this@EscolhaActivity, null, android.R.attr.progressBarStyleHorizontal).apply {
+                    max = 1000
+                    progress = ((cartao.progresso ?: 0f) * 1000).toInt()
+                    progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
+                }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(4))
+                    .apply { topMargin = dp(6) })
             }
-
-            val quadro = android.widget.FrameLayout(this).apply {
-                background = fundoDoCard()
-                clipToOutline = true
-            }
-            val imagem = ImageView(this).apply {
-                scaleType = ImageView.ScaleType.CENTER_CROP
-                contentDescription = cartao.titulo
-                val url = Generos.capa(
-                    cartao.nomeDaCapa ?: cartao.titulo,
-                    cartao.procurarCapa ?: false
-                )
-                if (!url.isNullOrBlank()) load(url)
-            }
-            quadro.addView(imagem, android.widget.FrameLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.MATCH_PARENT
-            ))
-
-            val progresso = ProgressBar(
-                this, null, android.R.attr.progressBarStyleHorizontal
-            ).apply {
-                max = 1000
-                progress = ((cartao.progresso ?: 0f) * 1000).toInt()
-                progressTintList = ColorStateList.valueOf(getColor(R.color.accent))
-                progressBackgroundTintList = ColorStateList.valueOf(0x99000000.toInt())
-            }
-            quadro.addView(progresso, android.widget.FrameLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(4), Gravity.BOTTOM
-            ))
-
-            item.addView(quadro, LinearLayout.LayoutParams(dp(196), dp(110)))
-            item.addView(texto(cartao.titulo, 12f).apply {
-                gravity = Gravity.START
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(dp(3), dp(5), dp(3), 0)
-            }, LinearLayout.LayoutParams(dp(196), LinearLayout.LayoutParams.WRAP_CONTENT))
-
-            linha.addView(item, LinearLayout.LayoutParams(dp(204), dp(146))
+            linha.addView(item, LinearLayout.LayoutParams(dp(180), dp(56))
                 .apply { marginStart = dp(6); marginEnd = dp(6) })
         }
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus() ?: focarPrimeiro()
