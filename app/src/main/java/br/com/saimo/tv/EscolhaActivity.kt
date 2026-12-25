@@ -233,7 +233,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     focado?.focusSearch(View.FOCUS_UP)?.requestFocus()
                     return true
                 }
-                if (focado == null || !conteudo.hasFocus()) {
+                if (focado == null || (!conteudo.hasFocus() && painelCatalogo?.hasFocus() != true)) {
                     MenuGlobal.focar(barraMenu, Aba.INICIO)
                     return true
                 }
@@ -313,6 +313,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     private fun focarPrimeiro() {
+        if (catalogoAberto) { painelCatalogo?.post { painelCatalogo?.requestFocus(View.FOCUS_DOWN) }; return }
         if (vazioVisivel()) focarBotaoDoVazio()
         else cardTv.post { cardTv.requestFocus() }
     }
@@ -402,7 +403,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             quandoAberturaAcabar { focarBotaoDoVazio() }
         } else {
             esconderVazio()
-            conteudo.visibility = View.VISIBLE
+            conteudo.visibility = if (catalogoAberto) View.INVISIBLE else View.VISIBLE
             if (primeiraVez) {
                 primeiraVez = false
                 quandoAberturaAcabar { focarPrimeiro() }
@@ -526,7 +527,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         fun ir(aba: Aba) = MenuGlobal.ir(this, aba, Aba.INICIO)
         item(Aba.BUSCAR, "Busca", R.drawable.ic_search) { ir(Aba.BUSCAR) }
-        item(Aba.INICIO, "Início", R.drawable.ic_home) { focarPrimeiro() }
+        item(Aba.INICIO, "Início", R.drawable.ic_home) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
         item(Aba.AO_VIVO, "Agora na TV", R.drawable.ic_transmissao) { ir(Aba.AO_VIVO) }
         item(Aba.ON_DEMAND, "Catálogo", R.drawable.ic_pasta) { escolherNoCatalogo() }
         item(Aba.EVENTOS, "Jogos do dia", R.drawable.ic_football) { ir(Aba.EVENTOS) }
@@ -549,16 +550,28 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
     }
 
+    private var painelCatalogo: View? = null
+    private val catalogoAberto get() = painelCatalogo?.visibility == View.VISIBLE
+
     private fun escolherNoCatalogo() {
-        Painel.mostrar(this, "Catálogo", listOf(
-            Painel.Item("Filmes", icone = R.drawable.ic_movie) { startActivity(PaginaActivity.intent(this, "filmes")) },
-            Painel.Item("Séries", icone = R.drawable.ic_list) { startActivity(PaginaActivity.intent(this, "series")) },
-            Painel.Item(getString(R.string.vod_favoritos), icone = R.drawable.ic_star) {
-                startActivity(GradeActivity.intent(this, GradeActivity.FAVORITOS))
-            },
-            Painel.Item("Catálogo completo", icone = R.drawable.ic_grid) { MenuGlobal.ir(this, Aba.ON_DEMAND, Aba.INICIO) },
-        ))
+        val painel = painelCatalogo ?: PainelCatalogo.criar(this).also {
+            (conteudo.parent as android.view.ViewGroup).addView(it, FrameLayout.LayoutParams(-1, -1))
+            painelCatalogo = it
+        }
+        painel.visibility = View.VISIBLE
+        conteudo.visibility = View.INVISIBLE
+        marcarNoMenu(Aba.ON_DEMAND)
+        painel.post { painel.requestFocus(View.FOCUS_DOWN) }
     }
+
+    private fun fecharCatalogo() {
+        painelCatalogo?.visibility = View.GONE
+        conteudo.visibility = View.VISIBLE
+        marcarNoMenu(Aba.INICIO)
+        recolherMenu(false)
+    }
+
+    private fun marcarNoMenu(aba: Aba) = itensDoMenu.forEach { (v, _) -> v.isSelected = v.tag == aba }
 
     private fun montarDestaque() {
         montarFundo()
@@ -582,6 +595,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
             val faixa = novo.parent as? View
             if (faixa?.id == R.id.menuGlobalAbas) recolherMenu(false)
+            else if (faixa?.tag == "catalogo") recolherMenu(true)
             else if (antigo.parent === faixa && (faixa?.id == R.id.homeFilmes || faixa?.id == R.id.homeHeroLista)) recolherMenu(true)
         }
         mostrarDestaque()
@@ -840,6 +854,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
                 // Primeiro VOLTAR sobe para o menu; o segundo, de lá, pede
                 // confirmação — sair do app sem querer é o erro mais comum.
+                if (catalogoAberto) {
+                    fecharCatalogo()
+                    MenuGlobal.focar(barraMenu, Aba.ON_DEMAND)
+                    return true
+                }
                 if (!MenuGlobal.temFoco(barraMenu)) {
                     conteudo.scrollTo(0, 0)
                     MenuGlobal.focar(barraMenu, Aba.INICIO)
