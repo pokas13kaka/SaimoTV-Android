@@ -1317,52 +1317,67 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val caixa = findViewById<android.widget.LinearLayout>(R.id.listSecoesItens)
         caixa.removeAllViews()
         val d = resources.displayMetrics.density
-        // Primeira pílula: de qual lista vêm os canais.
-        if (!isModoRadio) FiltroDeLista.rotulo(this, semFiltro)?.let { rotulo ->
+
+        // As sete opções são fixas e enxutas. Cada uma leva ao primeiro canal
+        // da categoria correspondente, sem alterar a lista-base nem a numeração.
+        val opcoes = listOf("Todos", "Esportes", "Variedades", "Filmes e Séries", "Novelas", "Jornalismo", "Infantil")
+        contagem = ordered.groupingBy { Categorias.secao(it) }.eachCount()
+        for (rotulo in opcoes) {
             caixa.addView(TextView(this).apply {
                 text = rotulo
+                tag = rotulo
                 textSize = 15f
+                isFocusable = true
+                isSelected = rotulo == "Todos"
                 setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.texto_botao_ficha))
                 setBackgroundResource(R.drawable.botao_player)
-                isFocusable = true
-                setPadding((14 * d).toInt(), (6 * d).toInt(), (14 * d).toInt(), (6 * d).toInt())
+                setPadding((16 * d).toInt(), (7 * d).toInt(), (16 * d).toInt(), (7 * d).toInt())
                 layoutParams = android.widget.LinearLayout.LayoutParams(
                     android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() }
+                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (8 * d).toInt() }
                 paineis?.categoria(this)
-                setOnClickListener { FiltroDeLista.escolher(this@MainActivity, semFiltro) { reorder(); focusRow(current) } }
-            })
-        }
-        contagem = ordered.groupingBy { Categorias.secao(it) }.eachCount()
-        val secoes = contagem.keys.toList()
-        for (secao in secoes) {
-            caixa.addView(TextView(this).apply {
-                text = secao
-                tag = secao
-                textSize = 15f
-                setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.texto_botao_ficha))
-                setBackgroundResource(R.drawable.botao_player)
-                isFocusable = true
-                setPadding((14 * d).toInt(), (6 * d).toInt(), (14 * d).toInt(), (6 * d).toInt())
-                layoutParams = android.widget.LinearLayout.LayoutParams(
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT,
-                    android.widget.LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = (6 * d).toInt() }
-                paineis?.categoria(this)
-                val primeiro = { ordered.indexOfFirst { Categorias.secao(it) == secao } }
+                val primeiro = { indiceDaCategoria(rotulo) }
                 setOnFocusChangeListener { _, foco ->
                     if (foco) {
                         listaFoco = primeiro().coerceAtLeast(0)
-                        (channels.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(listaFoco, 0)
+                        (channels.layoutManager as? LinearLayoutManager)?.scrollToPositionWithOffset(listaFoco, 0)
                     }
                 }
-                setOnClickListener { focusRow(primeiro().coerceAtLeast(0)) }
+                setOnClickListener {
+                    val indice = primeiro()
+                    if (indice >= 0) focusRow(indice)
+                }
                 setOnKeyListener { _, codigo, evento ->
                     if (paineis == null && evento.action == KeyEvent.ACTION_DOWN && codigo == KeyEvent.KEYCODE_DPAD_DOWN) {
-                        focusRow(primeiro().coerceAtLeast(0)); true
+                        val indice = primeiro()
+                        if (indice >= 0) focusRow(indice)
+                        true
                     } else false
                 }
             })
         }
+    }
+
+    /** Categoria visual -> categoria real do catálogo. Notícias aparece como Jornalismo. */
+    private fun indiceDaCategoria(rotulo: String): Int {
+        if (rotulo == "Todos") return if (ordered.isEmpty()) -1 else 0
+        return ordered.indexOfFirst { canal ->
+            val real = Categorias.de(canal)
+            when (rotulo) {
+                "Jornalismo" -> real.equals("Jornalismo", true) || real.equals("Notícias", true)
+                else -> real.equals(rotulo, true)
+            }
+        }
+    }
+
+    private fun categoriaVisual(canal: Channel): String? = when (Categorias.de(canal).lowercase()) {
+        "esportes" -> "Esportes"
+        "variedades" -> "Variedades"
+        "filmes e séries" -> "Filmes e Séries"
+        "novelas" -> "Novelas"
+        "jornalismo", "notícias", "noticias" -> "Jornalismo"
+        "infantil" -> "Infantil"
+        else -> null
     }
 
     // As views do cartão de prévia, achadas uma vez: o cartão é refeito a cada
@@ -1388,7 +1403,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             depois?.let { getString(R.string.up_next, it.title) },
         ).joinToString("\n")
         previa.visibility = if (listPanel.visibility == View.VISIBLE) View.VISIBLE else View.GONE
-        val secao = Categorias.secao(canal)
+        val categoriaAtual = categoriaVisual(canal) ?: "Todos"
         val caixa = secoesItens
         paineis?.let { p ->
             p.contar(contagem[secao] ?: 0, ordered.size)
@@ -1397,7 +1412,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         }
         for (i in 0 until caixa.childCount) {
             val chip = caixa.getChildAt(i)
-            val esta = chip.tag == secao
+            val esta = chip.tag == categoriaAtual
             if (chip.isSelected != esta) chip.isSelected = esta
             if (esta && !chip.hasFocus() && paineis != null) paineis?.mostrarCategoria(chip)
             else if (esta && !chip.hasFocus()) {
@@ -1408,9 +1423,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private fun focarSecaoAtual() {
-        val secao = ordered.getOrNull(listaFoco)?.let { Categorias.secao(it) }
+        val categoria = ordered.getOrNull(listaFoco)?.let { categoriaVisual(it) ?: "Todos" }
         val caixa = findViewById<android.widget.LinearLayout>(R.id.listSecoesItens)
-        (caixa.findViewWithTag<View>(secao) ?: caixa.getChildAt(0) ?: vodEntrada).requestFocus()
+        (caixa.findViewWithTag<View>(categoria) ?: caixa.getChildAt(0) ?: vodEntrada).requestFocus()
     }
 
     /**
@@ -1836,29 +1851,18 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
 
     private fun montarMenuGlobal() {
         val raiz = findViewById<ViewGroup>(android.R.id.content).getChildAt(0) as? android.widget.FrameLayout ?: return
-        br.com.saimo.tv.tema.PaineisAoVivo.de(this)?.let { p ->
-            val estilo = if (br.com.saimo.tv.tema.PaineisAoVivo.trilho(p.t)) "icones" else "icones-e-texto"
-            val barra = if (p.t.paineis["menu"] == null) null else
-                MenuGlobal.criar(this, Aba.AO_VIVO, emPainel = br.com.saimo.tv.tema.LugarDoMenu.emPainel(this, estilo)).also { it.visibility = View.GONE }
-            menuGlobal = barra
-            p.montarEm(raiz, barra)
-            paineis = p
-            adapter.vestir = { linha -> p.canal(linha) }
-            adapter.semGrupo = "grupo" in p.t.canal.ocultar
-            return
+        // Esconde perfil e abas de navegação, mas preserva o relógio real no
+        // canto superior direito. VOLTAR no controle remoto retorna ao início.
+        val barra = MenuGlobal.criar(this, Aba.AO_VIVO) as? android.widget.LinearLayout ?: return
+        if (barra.childCount >= 3) {
+            barra.removeViewAt(1) // rolagem com as abas
+            barra.removeViewAt(0) // avatar/perfil
         }
-        val barra = MenuGlobal.criar(this, Aba.AO_VIVO)
-        val lugar = br.com.saimo.tv.tema.LugarDoMenu.de(this)
-        lugarDoMenu = lugar
-        barra.visibility = View.GONE
+        barra.gravity = Gravity.END or Gravity.CENTER_VERTICAL
+        barra.background = null
         menuGlobal = barra
-        if (lugar != null) { montarMenuDoTema(raiz, barra, lugar); return }
-        barra.setBackgroundResource(R.drawable.bg_top_scrim)
         raiz.addView(barra, android.widget.FrameLayout.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        // A lista começa abaixo do menu.
-        // O menu fica no topo, fora da faixa inferior; não reservar altura
-        // dentro do painel de canais.
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP))
         listPanel.setPadding(listPanel.paddingLeft, (8 * resources.displayMetrics.density).toInt(),
             listPanel.paddingRight, listPanel.paddingBottom)
     }
