@@ -1406,7 +1406,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val categoriaAtual = categoriaVisual(canal) ?: "Todos"
         val caixa = secoesItens
         paineis?.let { p ->
-            p.contar(contagem[secao] ?: 0, ordered.size)
+            p.contar(contagem[Categorias.secao(canal)] ?: 0, ordered.size)
             p.progresso.visibility = if (agora == null) View.INVISIBLE else View.VISIBLE
             agora?.let { p.progresso.progress = (it.progress(System.currentTimeMillis()) * 1000).toInt() }
         }
