@@ -46,7 +46,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private var animacaoMenu: android.animation.ValueAnimator? = null
     private var canaisDoPainel: List<Channel?> = emptyList()
     private var larguraDoCartao = 0
-    private var fundoDesfocado: ImageView? = null
     private val relogioDoGuia = object : Runnable {
         override fun run() {
             mostrarDestaque()
@@ -517,7 +516,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     setBounds(0, 0, icone_, icone_)
                 }, null, null, null)
                 compoundDrawablePadding = dp(12)
-                setBackgroundResource(R.drawable.home_menu_item)
+                background = fundoDoItem()
                 isSelected = aba == Aba.INICIO
                 isFocusable = true
                 isClickable = true
@@ -545,7 +544,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         return ScrollView(this).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
-            setBackgroundColor(0x33AEB7E8)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, MENU_ABERTO)
             addView(lista)
         }
@@ -582,10 +580,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { antigo, novo ->
             if (antigo == null || novo == null || antigo === novo) return@addOnGlobalFocusChangeListener
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
-            // O fundo acompanha o filme ou canal em destaque.
-            val dados = novo.tag
-            if (dados is Partes) mudarFundo(dados.arte.tag as? String ?: dados.logo.tag as? String)
-            else if ((novo.parent as? View)?.id == R.id.homeFilmes) mudarFundo(dados as? String)
             val faixa = novo.parent as? View
             if (faixa?.id == R.id.menuGlobalAbas) recolherMenu(false)
             else if (antigo.parent === faixa && (faixa?.id == R.id.homeFilmes || faixa?.id == R.id.homeHeroLista)) recolherMenu(true)
@@ -593,35 +587,39 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         mostrarDestaque()
     }
 
-    /** Imagem borrada atrás de tudo, para o menu transparente ter o que mostrar. */
+    /** Preto com um toque de azul-marinho e, à esquerda, o degradê do menu. */
     private fun montarFundo() {
         (findViewById<View>(R.id.inicioConteudo).parent as View).background = null
-        val imagem = ImageView(this).apply {
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            if (android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(android.graphics.RenderEffect
-                .createBlurEffect(50f, 50f, android.graphics.Shader.TileMode.CLAMP))
+        // Passa da largura do menu e some aos poucos, sem linha de divisão.
+        val doMenu = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
+                0xFF08090F.toInt(), 0xF0171B32.toInt(), 0xB3252B49.toInt(), 0x4D252B49, 0x00252B49))
         }
-        fundoDesfocado = imagem
         val fundo = FrameLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF414866.toInt(), 0xFF17191F.toInt(), 0xFF050507.toInt()))
-            addView(imagem, FrameLayout.LayoutParams(-1, -1))
-            // Véu escuro para o texto continuar legível.
-            addView(View(this@EscolhaActivity).apply { setBackgroundColor(0x80050507.toInt()) },
-                FrameLayout.LayoutParams(-1, -1))
+                intArrayOf(0xFF101329.toInt(), 0xFF050507.toInt(), 0xFF050507.toInt()))
+            addView(doMenu, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.4f).toInt(), -1))
         }
         findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundo, 0, FrameLayout.LayoutParams(-1, -1))
+        // Acompanha o menu quando ele recolhe ou abre.
+        barraMenu?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
+            val largura = (v.width * 1.4f).toInt()
+            if (largura > 0 && doMenu.layoutParams.width != largura) {
+                doMenu.post { doMenu.layoutParams = doMenu.layoutParams.apply { width = largura } }
+            }
+        }
     }
 
-    private fun mudarFundo(endereco: String?) {
-        val imagem = fundoDesfocado ?: return
-        if (endereco.isNullOrBlank() || imagem.tag == endereco) return
-        imagem.tag = endereco
-        // Decodificada bem pequena e esticada: fica borrada em qualquer Android.
-        imagem.load(endereco) {
-            size(48, 48)
-            precision(coil3.size.Precision.EXACT)
+    /** Vidro cinza-azulado com borda branca e cantos de 14dp. */
+    private fun fundoDoItem() = StateListDrawable().apply {
+        fun forma(cor: Long, borda: Long, largura: Int) = GradientDrawable().apply {
+            setColor(cor.toInt())
+            cornerRadius = dp(14).toFloat()
+            setStroke(dp(largura), borda.toInt())
         }
+        addState(intArrayOf(android.R.attr.state_focused), forma(0x99414866, 0xFFF5F5FA, 2))
+        addState(intArrayOf(android.R.attr.state_selected), forma(0x66414866, 0x66F5F5FA, 1))
+        addState(intArrayOf(), GradientDrawable())
     }
 
     private fun ajustarCartoes() {
@@ -808,16 +806,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 }
             }
             linha.addView(cartao, LinearLayout.LayoutParams(dp(if (menuRecolhido) 118 else 100), dp(if (menuRecolhido) 172 else 146)).apply { marginEnd = dp(10) })
-            if (item.capa.isNotEmpty()) {
-                cartao.tag = item.capa
-                capa.load(item.capa)
-                if (fundoDesfocado?.tag == null) mudarFundo(item.capa)
-            } else lifecycleScope.launch(semDerrubar) {
-                Capas.capa(item.titulo, false)?.let {
-                    cartao.tag = it
-                    capa.load(it)
-                }
-            }
+            if (item.capa.isNotEmpty()) capa.load(item.capa)
+            else lifecycleScope.launch(semDerrubar) { Capas.capa(item.titulo, false)?.let { capa.load(it) } }
         }
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
     }
