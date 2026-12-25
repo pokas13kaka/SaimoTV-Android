@@ -147,7 +147,7 @@ open class PaginaActivity : TelaComMenu() {
 
     override fun onRestart() {
         super.onRestart()
-        if (vitrine) return
+        if (vitrine) { aoVoltarNaVitrine?.invoke(); return }
         // Voltar de um filme não refaz a página (era o que a deixava lenta e
         // perdia o lugar): só o "continuar assistindo", que muda depois de assistir.
         val atual = ultimaLista
@@ -251,12 +251,12 @@ open class PaginaActivity : TelaComMenu() {
         }
         cabecalho.addView(busca, android.widget.FrameLayout.LayoutParams((largura * 0.34f).toInt(), px(38), Gravity.CENTER))
         raiz.addView(cabecalho, LinearLayout.LayoutParams(-1, (altura * 0.12f).toInt()))
-        setContentView(android.widget.ScrollView(this).apply {
+        val lista = RecyclerView(this).apply {
             setBackgroundColor(0xFF202020.toInt())
-            isVerticalScrollBarEnabled = false
-            addView(raiz)
-        })
-
+            clipChildren = false
+            itemAnimator = null
+        }
+        setContentView(lista)
         lifecycleScope.launch(semDerrubar) {
             Generos.carregar(this@PaginaActivity)
             ColecoesVod.carregar(this@PaginaActivity)
@@ -266,9 +266,8 @@ open class PaginaActivity : TelaComMenu() {
             // Sem destaques (lista só com addons), vale a página completa.
             if (todosOsItens.isEmpty()) { abrirCompleta(); finish(); return@launch }
             val destaques = todosOsItens.take(5)
-            val populares = todosOsItens.drop(5).take(20).ifEmpty { destaques }
             montarCarrossel(raiz, destaques, largura, (altura * 0.46f).toInt())
-            montarPopulares(raiz, populares, margem, altura)
+            montarCatalogo(lista, raiz, todosOsItens, margem, altura)
         }
     }
 
@@ -354,80 +353,261 @@ open class PaginaActivity : TelaComMenu() {
         linha.post { linha.getChildAt(0)?.requestFocus() }
     }
 
-    private fun montarPopulares(raiz: LinearLayout, itens: List<Destaques.Item>, margem: Int, altura: Int) {
-        val area = caixa(true)
-        var modo = 0
-        fun cartaz(item: Destaques.Item) = android.widget.FrameLayout(this).apply {
-            background = forma(0xFF2B2B2B, 10)
-            clipToOutline = true
-            contentDescription = item.titulo
-            addView(rotulo(Generos.semAno(item.titulo), 12f, 0xFFCCCCCC).apply { gravity = Gravity.CENTER },
-                android.widget.FrameLayout.LayoutParams(-1, -1))
-            val capa = imagem(item.capa)
-            addView(capa, android.widget.FrameLayout.LayoutParams(-1, -1))
-            if (item.capa.isBlank()) lifecycleScope.launch(semDerrubar) {
-                Capas.capa(item.titulo, item.serie)?.let { capa.load(it) }
-            }
-            clicavel(10) { abrirItem(item) }
+    private var aoVoltarNaVitrine: (() -> Unit)? = null
+
+    private class Titulo(val alvo: Alvo, val ano: Int, val capa: String?)
+
+    /** "Continuar assistindo", o botão Category com os filtros e o catálogo inteiro em grade. */
+    private suspend fun montarCatalogo(
+        lista: RecyclerView, topo: LinearLayout, reserva: List<Destaques.Item>, margem: Int, altura: Int,
+    ) {
+        InfoDosTitulos.carregar(this)
+        val serie = tipo == GradeActivity.SERIES
+        fun anoDe(titulo: String, ano: String) =
+            ano.toIntOrNull() ?: ANO.find(titulo)?.groupValues?.get(1)?.toIntOrNull() ?: 0
+        val acervo = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            Vod.entradas(this@PaginaActivity)
+                .filter { it.serie == serie && Generos.capa(it.achado.titulo, it.achado.serie) != null }
+                .map { val a = it.achado; Titulo(Alvo(a.titulo, a.serie, a.letra, a.ano), anoDe(a.titulo, a.ano), null) }
+                .ifEmpty { reserva.map { Titulo(Alvo(it.titulo, it.serie, it.letra, it.ano), anoDe(it.titulo, it.ano), it.capa) } }
         }
-        val larguraDoCartaz = (altura * 0.2f).toInt()
-        val alturaDoCartaz = (altura * 0.3f).toInt()
-        fun medida(l: Int = larguraDoCartaz) = LinearLayout.LayoutParams(l, alturaDoCartaz).apply { marginEnd = px(14) }
-        fun desenhar() {
-            area.removeAllViews()
-            when (modo) {
-                1 -> itens.forEach { item ->
-                    area.addView(rotulo(Generos.semAno(item.titulo), 14f).apply {
-                        background = forma(0xFF2B2B2B, 8)
-                        setPadding(px(16), px(10), px(16), px(10))
-                        clicavel(8) { abrirItem(item) }
-                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6); marginEnd = margem })
+
+        var genero: String? = null
+        var ano: IntRange? = null
+        var idade: Int? = null
+        var nota = 0
+        var colecao: String? = null
+        var pais: String? = null
+        var ordem = 0 // 0 mais novos, 1 A–Z, 2 melhor nota, 3 populares
+        var emLista = false
+        var visiveis = emptyList<Titulo>()
+
+        val larguraDaTela = resources.displayMetrics.widthPixels
+        val vao = px(14)
+        val colunas = ((larguraDaTela - 2 * margem) / (altura * 0.2f + vao).toInt()).coerceAtLeast(2)
+        val larguraDoCartaz = (larguraDaTela - 2 * margem - (colunas - 1) * vao) / colunas
+        val alturaDoCartaz = larguraDoCartaz * 3 / 2
+
+        fun cartaz(titulo: String, serieDoItem: Boolean, capaPronta: String?, imagem: ImageView) {
+            val capa = capaPronta?.takeIf { it.isNotBlank() } ?: Generos.capa(titulo, serieDoItem)
+            imagem.load(capa)
+        }
+
+        val adaptadorDaGrade = object : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+            override fun getItemCount() = visiveis.size + 1
+            override fun getItemViewType(position: Int) = if (position == 0) 0 else if (emLista) 2 else 1
+            override fun onCreateViewHolder(parent: android.view.ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+                val vista: View = when (viewType) {
+                    0 -> topo.also { (it.parent as? android.view.ViewGroup)?.removeView(it) }
+                    1 -> android.widget.FrameLayout(this@PaginaActivity).apply {
+                        background = forma(0xFF2B2B2B, 10)
+                        clipToOutline = true
+                        addView(rotulo("", 12f, 0xFFCCCCCC).apply { gravity = Gravity.CENTER; maxLines = 3 }, -1, -1)
+                        addView(imagem(null), -1, -1)
+                    }
+                    else -> rotulo("", 14f).apply { background = forma(0xFF2B2B2B, 8); setPadding(px(16), px(10), px(16), px(10)) }
                 }
-                2 -> {
-                    val colunas = ((resources.displayMetrics.widthPixels - 2 * margem) / (larguraDoCartaz + px(14))).coerceAtLeast(1)
-                    itens.chunked(colunas).forEach { grupo ->
-                        area.addView(caixa().apply { grupo.forEach { addView(cartaz(it), medida()) } },
-                            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14) })
+                vista.layoutParams = RecyclerView.LayoutParams(-1,
+                    if (viewType == 1) alturaDoCartaz else -2).apply { if (viewType != 0) bottomMargin = vao }
+                return object : RecyclerView.ViewHolder(vista) {}.apply { if (viewType == 0) setIsRecyclable(false) }
+            }
+            override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+                if (position == 0) return
+                val item = visiveis[position - 1]
+                val nome = Generos.semAno(item.alvo.titulo)
+                val v = holder.itemView
+                if (v is TextView) v.text = nome else {
+                    val caixaDoCartaz = v as android.widget.FrameLayout
+                    (caixaDoCartaz.getChildAt(0) as TextView).text = nome
+                    cartaz(item.alvo.titulo, item.alvo.serie, item.capa, caixaDoCartaz.getChildAt(1) as ImageView)
+                }
+                v.contentDescription = nome
+                v.clicavel(10) { FichaActivity.abrir(this@PaginaActivity, item.alvo) }
+            }
+        }
+
+        fun refazer(novos: List<Titulo>) {
+            adaptadorDaGrade.notifyItemRangeRemoved(1, visiveis.size.also { visiveis = emptyList() })
+            visiveis = novos
+            adaptadorDaGrade.notifyItemRangeInserted(1, novos.size)
+        }
+
+        val cabecalhoDaGrade = rotulo("", 14f)
+        var filtragem: kotlinx.coroutines.Job? = null
+        fun filtrar() {
+            filtragem?.cancel()
+            val g = genero; val a = ano; val i = idade; val n = nota; val c = colecao; val p = pais; val o = ordem
+            filtragem = lifecycleScope.launch(semDerrubar) {
+                val novos = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    fun info(t: Titulo) = InfoDosTitulos.de(t.alvo.titulo, t.alvo.serie)
+                    fun anoReal(t: Titulo) = info(t)?.ano?.takeIf { it > 0 } ?: t.ano
+                    val filtrados = acervo.filter { t ->
+                        val d = info(t)
+                        (g == null || Generos.tem(t.alvo.titulo, t.alvo.serie, g)) &&
+                            (a == null || anoReal(t) in a) &&
+                            (i == null || (d != null && d.idade in 0..i)) &&
+                            (n == 0 || (d != null && d.nota >= n)) &&
+                            (c == null || ColecoesVod.tem(t.alvo.titulo, t.alvo.serie, c)) &&
+                            (p == null || d?.pais == p)
+                    }.distinctBy { Vod.normalizar(ANO.replace(it.alvo.titulo, "")) + "|" + anoReal(it) }
+                    val porNome = filtrados.sortedBy { Vod.normalizar(it.alvo.titulo) }
+                    when (o) {
+                        1 -> porNome
+                        2 -> porNome.sortedByDescending { info(it)?.nota ?: 0f }
+                        3 -> porNome.sortedByDescending { info(it)?.popularidade ?: 0 }
+                        else -> porNome.sortedByDescending { anoReal(it) }
                     }
                 }
-                else -> area.addView(android.widget.HorizontalScrollView(this).apply {
-                    isHorizontalScrollBarEnabled = false
-                    addView(caixa().apply { itens.forEach { addView(cartaz(it), medida()) } })
-                })
+                cabecalhoDaGrade.text = (if (serie) "TODAS AS SÉRIES" else "TODOS OS FILMES") + "  (${novos.size})"
+                refazer(novos)
             }
         }
-        fun botao(icone: Int, novo: Int, nome: String) = ImageView(this).apply {
+
+        // Painel de filtros, aberto e fechado pelo botão Category.
+        val painel = caixa(true).apply {
+            background = forma(0xFFF5F5F5, 14)
+            setPadding(px(10), px(10), px(10), px(4))
+            visibility = View.GONE
+        }
+        var linhaDoPainel = caixa()
+        fun <T> filtro(nomeDoFiltro: String, opcoes: () -> List<Pair<String, T>>, atual: () -> T, escolher: (T) -> Unit) {
+            val botao = rotulo("", 13f, 0xFF222222).apply {
+                background = forma(0xFFE6E6E6, 18)
+                setPadding(px(14), px(8), px(14), px(8))
+            }
+            fun escrever() {
+                botao.text = "$nomeDoFiltro: ${opcoes().firstOrNull { it.second == atual() }?.first ?: "Todos"}  ▾"
+            }
+            escrever()
+            botao.clicavel(18) {
+                Painel.mostrar(this, nomeDoFiltro, opcoes().map { (texto, valor) ->
+                    Painel.Item(texto, marcado = atual() == valor) { escolher(valor); escrever(); filtrar() }
+                })
+            }
+            // Foco branco não aparece no painel claro: usa vermelho.
+            botao.foreground = android.graphics.drawable.StateListDrawable().apply {
+                addState(intArrayOf(android.R.attr.state_focused), forma(0, 18, 0xFFE53935, 3))
+            }
+            if (linhaDoPainel.childCount == 0 || linhaDoPainel.childCount == 2) {
+                linhaDoPainel = caixa()
+                painel.addView(linhaDoPainel, LinearLayout.LayoutParams(-2, -2).apply { bottomMargin = px(6) })
+            }
+            linhaDoPainel.addView(botao, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = px(8) })
+        }
+        val esteAno = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR)
+        filtro<String?>("Gênero", { listOf<Pair<String, String?>>("Todos" to null) + Generos.todosEmOrdem.map { it to it } },
+            { genero }) { genero = it }
+        filtro<IntRange?>("Ano", {
+            listOf<Pair<String, IntRange?>>("Todos" to null) +
+                (esteAno downTo esteAno - 3).map { "$it" to it..it } +
+                listOf("2010–${esteAno - 4}" to 2010..(esteAno - 4), "2000–2009" to 2000..2009,
+                    "1990–1999" to 1990..1999, "Antes de 1990" to 1..1989)
+        }, { ano }) { ano = it }
+        filtro<Int?>("Idade", {
+            listOf<Pair<String, Int?>>("Todos" to null, "Livre" to 0) + listOf(10, 12, 14, 16).map { "Até $it" to it }
+        }, { idade }) { idade = it }
+        filtro("Nota", { listOf("Qualquer" to 0, "6+" to 6, "7+" to 7, "8+" to 8) }, { nota }) { nota = it }
+        val colecoes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            val ids = acervo.flatMapTo(HashSet()) { ColecoesVod.ids(it.alvo.titulo, it.alvo.serie) }
+            ColecoesVod.filtros.filter { it.id in ids }
+        }
+        filtro<String?>("Coleção", { listOf<Pair<String, String?>>("Todas" to null) + colecoes.map { it.rotulo to it.id } },
+            { colecao }) { colecao = it }
+        filtro<String?>("País", {
+            listOf<Pair<String, String?>>("Todos" to null) + InfoDosTitulos.paises.map { it.second to it.first }
+        }, { pais }) { pais = it }
+        filtro("Ordem", { listOf("Mais novos" to 0, "A–Z" to 1, "Melhor nota" to 2, "Populares" to 3) }, { ordem }) { ordem = it }
+
+        val category = rotulo("Category  ▾", 13f, 0xFF222222).apply {
+            background = forma(0xFFEEEEEE, 18)
+            setPadding(px(18), px(8), px(18), px(8))
+        }
+        lateinit var voltar: androidx.activity.OnBackPressedCallback
+        fun abrirPainel(abrir: Boolean) {
+            painel.visibility = if (abrir) View.VISIBLE else View.GONE
+            category.text = if (abrir) "Category  ▴" else "Category  ▾"
+            voltar.isEnabled = abrir
+            if (abrir) painel.post { painel.requestFocus() } else category.requestFocus()
+        }
+        voltar = object : androidx.activity.OnBackPressedCallback(false) {
+            override fun handleOnBackPressed() = abrirPainel(false)
+        }
+        onBackPressedDispatcher.addCallback(this, voltar)
+        category.clicavel(18) { abrirPainel(painel.visibility != View.VISIBLE) }
+
+        fun botaoDeModo(icone: Int, comoLista: Boolean, nome: String) = ImageView(this).apply {
             setImageResource(icone)
             setColorFilter(0xFF222222.toInt())
             setPadding(px(7), px(7), px(7), px(7))
             background = forma(0xFFEEEEEE, 6)
             contentDescription = nome
             clicavel(6) {
-                modo = if (modo == novo) 0 else novo
-                desenhar()
+                if (emLista != comoLista) { emLista = comoLista; refazer(visiveis) }
             }
         }
         val controles = caixa()
-        controles.addView(rotulo("Category  ▾", 13f, 0xFF222222).apply {
-            background = forma(0xFFEEEEEE, 6)
-            setPadding(px(14), px(7), px(14), px(7))
-            clicavel(6) { GradeActivity.abrirComFiltro(this@PaginaActivity, tipo, "genero") }
-        })
+        controles.addView(category)
         controles.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
-        controles.addView(botao(R.drawable.ic_list, 1, "Lista"), LinearLayout.LayoutParams(px(34), px(34)))
-        controles.addView(botao(R.drawable.ic_grid, 2, "Grade"),
+        controles.addView(botaoDeModo(R.drawable.ic_list, true, "Lista"), LinearLayout.LayoutParams(px(34), px(34)))
+        controles.addView(botaoDeModo(R.drawable.ic_grid, false, "Grade"),
             LinearLayout.LayoutParams(px(34), px(34)).apply { marginStart = px(10) })
-        val titulo = caixa()
-        titulo.addView(rotulo("POPULAR", 14f), LinearLayout.LayoutParams(0, -2, 1f))
-        titulo.addView(rotulo("SEE ALL ›", 12f).apply {
-            setPadding(px(8), px(4), px(8), px(4))
-            clicavel(6) { GradeActivity.abrir(this@PaginaActivity, tipo) }
-        })
+
+        val continuando = caixa(true)
+        fun montarContinuar() {
+            continuando.removeAllViews()
+            val itens = Progresso.emAndamento(this).filter { it.serie == serie }.take(20)
+            if (itens.isEmpty()) return
+            val linha = caixa()
+            for (a in itens) {
+                val capa = imagem(null)
+                val cartao = android.widget.FrameLayout(this).apply {
+                    background = forma(0xFF2B2B2B, 10)
+                    clipToOutline = true
+                    contentDescription = a.rotulo
+                    addView(rotulo(a.rotulo, 12f).apply { gravity = Gravity.CENTER; maxLines = 3 }, -1, -1)
+                    addView(capa, -1, -1)
+                    clicavel(10) {
+                        val alvo = a.endereco?.alvo
+                        if (alvo != null) FichaActivity.abrir(this@PaginaActivity, alvo)
+                        else BuscaActivity.abrir(this@PaginaActivity, Generos.semAno(a.titulo))
+                    }
+                }
+                cartaz(a.titulo, a.serie, null, capa)
+                linha.addView(cartao, LinearLayout.LayoutParams(larguraDoCartaz, alturaDoCartaz).apply { marginEnd = vao })
+            }
+            continuando.addView(rotulo("CONTINUAR ASSISTINDO", 14f))
+            continuando.addView(android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                addView(linha)
+            }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = px(10) })
+        }
+        montarContinuar()
+        aoVoltarNaVitrine = ::montarContinuar
+
         fun comMargem() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(margem, px(10), margem, 0) }
-        raiz.addView(controles, comMargem())
-        raiz.addView(titulo, comMargem())
-        raiz.addView(area, LinearLayout.LayoutParams(-1, -2).apply { setMargins(margem, px(10), 0, px(20)) })
-        desenhar()
+        topo.addView(controles, comMargem())
+        topo.addView(painel, comMargem().apply { width = -2 })
+        topo.addView(continuando, comMargem())
+        topo.addView(cabecalhoDaGrade, comMargem().apply { bottomMargin = px(10) })
+
+        lista.layoutManager = androidx.recyclerview.widget.GridLayoutManager(this, colunas).apply {
+            spanSizeLookup = object : androidx.recyclerview.widget.GridLayoutManager.SpanSizeLookup() {
+                override fun getSpanSize(position: Int) = if (position == 0 || emLista) colunas else 1
+            }
+        }
+        lista.addItemDecoration(object : RecyclerView.ItemDecoration() {
+            override fun getItemOffsets(saida: android.graphics.Rect, v: View, pai: RecyclerView, estado: RecyclerView.State) {
+                val posicao = pai.getChildAdapterPosition(v)
+                if (posicao <= 0) return
+                if (emLista) { saida.left = margem; saida.right = margem; return }
+                val coluna = (posicao - 1) % colunas
+                val faixa = pai.width / colunas
+                saida.left = margem + coluna * (larguraDoCartaz + vao) - coluna * faixa
+                saida.right = faixa - saida.left - larguraDoCartaz
+            }
+        })
+        lista.adapter = adaptadorDaGrade
+        filtrar()
     }
 
     /** O que está na tela, para a volta não refazer tudo. */
