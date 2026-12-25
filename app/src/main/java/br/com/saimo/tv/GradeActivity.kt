@@ -195,7 +195,11 @@ class GradeActivity : TelaComMenu() {
 
     /** Na TV, as grades não têm o menu do topo: o espaço é dos filtros. */
     override fun criarMenuLateral(): View? =
-        View(this).apply { layoutParams = android.widget.LinearLayout.LayoutParams(0, 0) }
+        // O TelaComMenu procura o menuGlobalAbas dentro da barra: sem ele o app fechava.
+        android.widget.LinearLayout(this).apply {
+            id = R.id.menuGlobalAbas
+            layoutParams = android.widget.LinearLayout.LayoutParams(0, 0)
+        }
 
     override fun onResume() {
         super.onResume()
