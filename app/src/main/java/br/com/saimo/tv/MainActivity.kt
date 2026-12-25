@@ -111,6 +111,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
     /// O vídeo que encolhe para o lado livre quando a lista ou um painel abre.
     private lateinit var palco: Palco
     private lateinit var listPanel: View
+    private lateinit var camadaEscuraVideo: View
     private lateinit var channels: RecyclerView
     private lateinit var listCount: TextView
     private lateinit var banner: View
@@ -248,6 +249,17 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         // abaixo de tudo o mais.
         val cantos = Cantos(this, androidx.core.content.ContextCompat.getColor(this, R.color.surface))
         raizDoVideo.addView(cantos, raizDoVideo.indexOfChild(findViewById(R.id.multiTela)) + 1,
+            android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        // Escurece suavemente a transmissão quando a lista de canais é aberta.
+        // Fica acima das camadas de vídeo e abaixo dos menus/cartões da interface.
+        camadaEscuraVideo = View(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            alpha = 0f
+            visibility = View.GONE
+            isClickable = false
+            isFocusable = false
+        }
+        raizDoVideo.addView(camadaEscuraVideo, raizDoVideo.indexOfChild(cantos) + 1,
             android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // O monitor conta também o canal da direita, com a tela dividida.
         Telemetria.segundaTela = {
@@ -1397,14 +1409,16 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         previaCanal.text =
             listOfNotNull(numeroDe(canal).takeIf { it > 0 }?.toString(), canal.name).joinToString("  ")
         previaAgora.text = agora?.title ?: getString(R.string.previa_sem_guia)
-        // Não exibir horários no painel de prévia; manter apenas o próximo programa.
-        previaDetalhe.text = depois?.let { getString(R.string.up_next, it.title) }.orEmpty()
-        previaDetalhe.visibility = if (previaDetalhe.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        previaDetalhe.text = listOfNotNull(
+            agora?.let { getString(R.string.times, clock.format(Date(it.start)), clock.format(Date(it.stop)),
+                ((it.stop - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0)) },
+            depois?.let { getString(R.string.up_next, it.title) },
+        ).joinToString("\n")
         previa.visibility = if (listPanel.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         val categoriaAtual = categoriaVisual(canal) ?: "Todos"
         val caixa = secoesItens
         paineis?.let { p ->
-            p.contar(contagem[Categorias.secao(canal)] ?: 0, ordered.size)
+            p.contar(contagem[secao] ?: 0, ordered.size)
             p.progresso.visibility = if (agora == null) View.INVISIBLE else View.VISIBLE
             agora?.let { p.progresso.progress = (it.progress(System.currentTimeMillis()) * 1000).toInt() }
         }
@@ -1969,6 +1983,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         banner.visibility = View.GONE
         adapter.refresh()
         listPanel.visibility = View.VISIBLE
+        camadaEscuraVideo.animate().cancel()
+        camadaEscuraVideo.visibility = View.VISIBLE
+        camadaEscuraVideo.animate().alpha(0.30f).setDuration(220).start()
         // Ainda não foi medido na primeira abertura, então a largura vem do
         // recurso: ler width aqui daria zero e a entrada não aconteceria.
         paineis?.aberta(true)
@@ -2098,6 +2115,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private fun closeList() {
+        camadaEscuraVideo.animate().cancel()
+        camadaEscuraVideo.animate().alpha(0f).setDuration(180).withEndAction {
+            camadaEscuraVideo.visibility = View.GONE
+        }.start()
         if (Painel.dialogVisivel() == null) palco.soltar()
         menuGlobal?.visibility = View.GONE
         findViewById<View>(R.id.multiRotulo1).alpha = 1f
@@ -2152,7 +2173,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         }
         bannerProgramme.visibility = View.VISIBLE
         bannerProgress.visibility = View.VISIBLE
-        bannerTimes.visibility = View.GONE
+        bannerTimes.visibility = View.VISIBLE
         bannerProgramme.text = listOfNotNull(onAir.title, onAir.shortDetail).joinToString(" · ")
         bannerProgress.progress = (onAir.progress(now) * 1000).toInt()
         val remaining = ((onAir.stop - now) / 60_000L).coerceAtLeast(0)
