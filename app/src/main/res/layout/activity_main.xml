@@ -310,12 +310,12 @@
          sem precisar sintonizar para descobrir. -->
     <LinearLayout
         android:id="@+id/previa"
-        android:layout_width="440dp"
+        android:layout_width="520dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="48dp"
-        android:layout_marginBottom="40dp"
-        android:background="@drawable/bg_modal"
+        android:layout_gravity="top|start"
+        android:layout_marginStart="42dp"
+        android:layout_marginTop="112dp"
+        android:background="#D9101424"
         android:orientation="vertical"
         android:padding="22dp"
         android:visibility="gone">
@@ -371,13 +371,14 @@
         android:visibility="gone" />
 
 
-    <!-- Lista de canais: entra pela esquerda, navegada no D-pad. -->
+    <!-- Experiência de TV ao vivo: transmissão em tela cheia ao fundo;
+         categorias e cards reais de canais/EPG na faixa inferior. -->
     <LinearLayout
         android:id="@+id/listPanel"
-        android:layout_width="430dp"
+        android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="start"
-        android:background="@drawable/bg_panel"
+        android:layout_gravity="bottom"
+        android:background="@drawable/bg_bottom_scrim"
         android:orientation="vertical"
         android:visibility="gone">
 
@@ -387,9 +388,9 @@
             android:id="@+id/listHeader"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="20dp"
-            android:layout_marginEnd="20dp"
+            android:layout_marginStart="36dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="36dp"
             android:background="@drawable/row_focus"
             android:focusable="true"
             android:gravity="center_vertical"
@@ -431,9 +432,9 @@
             android:id="@+id/vodEntrada"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginEnd="20dp"
+            android:layout_marginStart="24dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="24dp"
             android:background="@drawable/row_focus"
             android:drawablePadding="14dp"
             android:focusable="true"
@@ -451,9 +452,9 @@
             android:id="@+id/listSecoes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:layout_marginTop="8dp"
-            android:layout_marginEnd="20dp"
+            android:layout_marginStart="36dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginEnd="36dp"
             android:clipToPadding="false"
             android:scrollbars="none">
             <LinearLayout
@@ -468,19 +469,19 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:clipToPadding="false"
-            android:paddingStart="16dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="16dp" />
+            android:paddingStart="36dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="36dp"
+            android:paddingBottom="8dp" />
 
         <TextView
             android:id="@+id/listLegenda"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingStart="30dp"
-            android:paddingTop="10dp"
-            android:paddingEnd="30dp"
-            android:paddingBottom="26dp"
+            android:paddingStart="40dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="40dp"
+            android:paddingBottom="10dp"
             android:text="@string/list_legend"
             android:textColor="@color/text_faint"
             android:textSize="15sp" />
