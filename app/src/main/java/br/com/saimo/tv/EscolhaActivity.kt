@@ -637,11 +637,22 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val canais = MinhasListas.somar(Remote.channels, false)
         val ultimo = canais.firstOrNull { it.name == Preferencias.ultimoCanal }
         if (Kids.ativo()) return listOf(ultimo)
-        val preferidos = listOf("premiere", "espn", "sportv")
-        val esportes = canais.filter { Categorias.de(it) == "Esportes" }.sortedBy { canal ->
-            preferidos.indexOfFirst { canal.name.contains(it, ignoreCase = true) }.let { if (it < 0) preferidos.size else it }
+        // Só os cinco principais, na ordem de PRINCIPAIS.
+        val esportes = canais.filter { Categorias.de(it) == "Esportes" }.sortedBy { it.name.lowercase() }
+        val cinco = PRINCIPAIS.mapNotNull { (chave, _) ->
+            esportes.firstOrNull { simples(it.name) == chave || simples(it.name) == chave + "1" }
+                ?: esportes.firstOrNull { simples(it.name).startsWith(chave) }
         }
-        return esportes.ifEmpty { listOf(ultimo ?: canais.firstOrNull()) }
+        return cinco.ifEmpty { listOf(ultimo ?: canais.firstOrNull()) }
+    }
+
+    /** "CazéTV" e "Disney+ 1" viram "cazetv" e "disney1". */
+    private fun simples(nome: String) = java.text.Normalizer.normalize(nome, java.text.Normalizer.Form.NFD)
+        .lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
+
+    private fun imagemDoCanal(nome: String?): Int? {
+        val chave = simples(nome.orEmpty())
+        return PRINCIPAIS.firstOrNull { chave.startsWith(it.first) }?.second
     }
 
     private fun mostrarDestaque() {
@@ -726,13 +737,14 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         p.programa.text = atual?.title ?: canal?.name ?: "TV ao vivo"
         p.hora.text = atual?.let { "${hora.format(Date(it.start))} - ${hora.format(Date(it.stop))}" }.orEmpty()
         p.hora.visibility = if (atual == null) View.GONE else View.VISIBLE
-        // Com imagem do programa no guia, ela ocupa o painel; sem, fica o logo.
-        val arte = atual?.poster?.takeIf { it.isNotBlank() }
-        if (p.arte.tag != arte) {
-            p.arte.tag = arte
-            p.arte.load(arte)
+        // Cada um dos cinco canais tem a própria imagem.
+        val imagem = imagemDoCanal(canal?.name)
+        if (p.arte.tag != imagem) {
+            p.arte.tag = imagem
+            if (imagem == null) p.arte.setImageDrawable(null) else p.arte.load(imagem)
         }
-        p.logo.visibility = if (arte == null) View.VISIBLE else View.GONE
+        // A imagem do canal já traz a marca; o logo pequeno só entra sem ela.
+        p.logo.visibility = if (imagem == null) View.VISIBLE else View.GONE
         if (p.logo.tag != canal?.logo) {
             p.logo.tag = canal?.logo
             p.logo.load(canal?.logo)
@@ -869,6 +881,13 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     companion object {
+        private val PRINCIPAIS = listOf(
+            "premiere" to R.drawable.fundo_premiere,
+            "sportv" to R.drawable.fundo_sportv,
+            "espn" to R.drawable.fundo_espn,
+            "disney" to R.drawable.fundo_disney,
+            "cazetv" to R.drawable.fundo_caze,
+        )
         private const val MENU_ABERTO = 0.28f
         private const val MENU_RECOLHIDO = 0.09f
         private val COR_FUNDO = 0xFF17181C.toInt()
