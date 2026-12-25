@@ -1,5 +1,9 @@
 package br.com.saimo.tv
 
+import coil3.load
+import android.widget.LinearLayout
+import android.view.Gravity
+import android.view.View
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -32,6 +36,7 @@ open class PaginaActivity : TelaComMenu() {
 
     companion object {
         private const val TIPO = "pagina.tipo"
+        private const val COMPLETA = "pagina.completa"
         /// O On Demand: as quatro categorias juntas.
         const val TODOS = "todos"
 
@@ -83,6 +88,8 @@ open class PaginaActivity : TelaComMenu() {
     protected open fun tipoDaPagina(): String = intent.getStringExtra(TIPO) ?: GradeActivity.FILMES
 
     private lateinit var tipo: String
+    /// Na TV, Filmes e Séries abrem na vitrine; a página completa fica no menu ≡.
+    private var vitrine = false
     private lateinit var filas: RecyclerView
     private val adaptador by lazy {
         Inicio.Adapter(escopo = lifecycleScope, capaDe = { t, s -> Generos.capa(t, s) },
@@ -104,6 +111,9 @@ open class PaginaActivity : TelaComMenu() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tipo = tipoDaPagina()
+        vitrine = BuildConfig.FLAVOR != "celular" && !intent.getBooleanExtra(COMPLETA, false) &&
+            (tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES)
+        if (vitrine) { montarVitrine(); return }
         setContentView(R.layout.activity_pagina)
         filas = findViewById(R.id.inicioFilas)
         filas.layoutManager = Inicio.Filas(this)
@@ -137,6 +147,7 @@ open class PaginaActivity : TelaComMenu() {
 
     override fun onRestart() {
         super.onRestart()
+        if (vitrine) return
         // Voltar de um filme não refaz a página (era o que a deixava lenta e
         // perdia o lugar): só o "continuar assistindo", que muda depois de assistir.
         val atual = ultimaLista
@@ -167,10 +178,256 @@ open class PaginaActivity : TelaComMenu() {
     override fun onDestroy() {
         // Os cartões guardados seguram esta tela até a próxima visita ao mesmo
         // tipo de página: sem as vistas e as imagens, ela fica leve (só os dados).
-        filas.adapter = null
-        filas.recycledViewPool.clear()
+        if (!vitrine) {
+            filas.adapter = null
+            filas.recycledViewPool.clear()
+        }
         findViewById<ImageView>(R.id.inicioFundo)?.setImageDrawable(null)
         super.onDestroy()
+    }
+
+    // MARK: - Vitrine de Filmes e Séries (TV)
+
+    override fun criarMenuLateral(): View? =
+        if (vitrine) View(this).apply { layoutParams = LinearLayout.LayoutParams(0, 0, 0f) } else null
+
+    private fun px(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun forma(cor: Long, raio: Int, borda: Long = 0, largura: Int = 0) =
+        android.graphics.drawable.GradientDrawable().apply {
+            setColor(cor.toInt())
+            cornerRadius = px(raio).toFloat()
+            if (largura > 0) setStroke(px(largura), borda.toInt())
+        }
+
+    private fun foco(raio: Int) = android.graphics.drawable.StateListDrawable().apply {
+        addState(intArrayOf(android.R.attr.state_focused), forma(0, raio, 0xFFFFFFFF, 3))
+        addState(intArrayOf(), forma(0, raio, 0x22FFFFFF, 1))
+    }
+
+    private fun rotulo(t: String, sp: Float, cor: Long = 0xFFFFFFFF) = TextView(this).apply {
+        text = t
+        textSize = sp
+        setTextColor(cor.toInt())
+        maxLines = 1
+        ellipsize = android.text.TextUtils.TruncateAt.END
+    }
+
+    private fun caixa(vertical: Boolean = false) = LinearLayout(this).apply {
+        orientation = if (vertical) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        gravity = if (vertical) Gravity.NO_GRAVITY else Gravity.CENTER_VERTICAL
+    }
+
+    private fun View.clicavel(raio: Int, acao: () -> Unit) {
+        isFocusable = true
+        isClickable = true
+        foreground = foco(raio)
+        setOnClickListener { acao() }
+    }
+
+    private fun montarVitrine() {
+        val largura = resources.displayMetrics.widthPixels
+        val altura = resources.displayMetrics.heightPixels
+        val margem = (largura * 0.07f).toInt()
+        val raiz = caixa(true)
+
+        val cabecalho = android.widget.FrameLayout(this).apply { setBackgroundColor(0xFF191919.toInt()) }
+        val esquerda = caixa()
+        esquerda.addView(rotulo("≡", 26f).apply {
+            setPadding(px(10), 0, px(10), px(4))
+            clicavel(8) { menuDaVitrine() }
+        })
+        esquerda.addView(rotulo(if (tipo == GradeActivity.SERIES) "Series" else "Movies", 18f).apply {
+            setPadding(px(20), 0, 0, 0)
+        })
+        cabecalho.addView(esquerda, android.widget.FrameLayout.LayoutParams(-2, -1).apply { marginStart = margem })
+        val busca = caixa().apply {
+            background = forma(0, 20, 0x88FFFFFF, 1)
+            setPadding(px(16), 0, px(14), 0)
+            addView(rotulo("Search...", 13f, 0xFFBBBBBB), LinearLayout.LayoutParams(0, -2, 1f))
+            addView(ImageView(this@PaginaActivity).apply { setImageResource(R.drawable.ic_search) },
+                LinearLayout.LayoutParams(px(18), px(18)))
+            clicavel(20) { MenuGlobal.ir(this@PaginaActivity, Aba.BUSCAR, Aba.ON_DEMAND) }
+        }
+        cabecalho.addView(busca, android.widget.FrameLayout.LayoutParams((largura * 0.34f).toInt(), px(38), Gravity.CENTER))
+        raiz.addView(cabecalho, LinearLayout.LayoutParams(-1, (altura * 0.12f).toInt()))
+        setContentView(android.widget.ScrollView(this).apply {
+            setBackgroundColor(0xFF202020.toInt())
+            isVerticalScrollBarEnabled = false
+            addView(raiz)
+        })
+
+        lifecycleScope.launch(semDerrubar) {
+            Generos.carregar(this@PaginaActivity)
+            ColecoesVod.carregar(this@PaginaActivity)
+            val letra = if (tipo == GradeActivity.SERIES) 's' else 'f'
+            val todosOsItens = Destaques.filas(this@PaginaActivity).flatMap { it.itens }
+                .filter { it.tipo == letra }.distinctBy { it.titulo }
+            // Sem destaques (lista só com addons), vale a página completa.
+            if (todosOsItens.isEmpty()) { abrirCompleta(); finish(); return@launch }
+            val destaques = todosOsItens.take(5)
+            val populares = todosOsItens.drop(5).take(20).ifEmpty { destaques }
+            montarCarrossel(raiz, destaques, largura, (altura * 0.46f).toInt())
+            montarPopulares(raiz, populares, margem, altura)
+        }
+    }
+
+    private fun abrirCompleta() = startActivity(intent(this, tipo).putExtra(COMPLETA, true))
+
+    private fun menuDaVitrine() {
+        Painel.mostrar(this, "Menu", listOf(
+            Painel.Item("Início", icone = R.drawable.ic_home) { MenuGlobal.ir(this, Aba.INICIO, Aba.ON_DEMAND) },
+            Painel.Item("Filmes", icone = R.drawable.ic_movie) { abrir(this, GradeActivity.FILMES); finish() },
+            Painel.Item("Séries", icone = R.drawable.ic_list) { abrir(this, GradeActivity.SERIES); finish() },
+            Painel.Item("Agora na TV", icone = R.drawable.ic_radio) { MenuGlobal.ir(this, Aba.AO_VIVO, Aba.ON_DEMAND) },
+            Painel.Item("Continuar assistindo e coleções", icone = R.drawable.ic_grid) { abrirCompleta() },
+        ))
+    }
+
+    private fun abrirItem(item: Destaques.Item) =
+        FichaActivity.abrir(this, Alvo(item.titulo, item.serie, item.letra, item.ano))
+
+    private fun imagem(endereco: String?) = ImageView(this).apply {
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        if (!endereco.isNullOrBlank()) load(endereco)
+    }
+
+    private fun montarCarrossel(raiz: LinearLayout, itens: List<Destaques.Item>, largura: Int, altura: Int) {
+        val larguraDoCard = (largura * 0.68f).toInt()
+        val sobra = (largura - larguraDoCard) / 2
+        val linha = caixa().apply { setPadding(sobra, px(10), sobra, px(10)) }
+        val rolagem = android.widget.HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            addView(linha)
+        }
+        raiz.addView(rolagem, LinearLayout.LayoutParams(-1, altura))
+        for (item in itens) {
+            val fundo = imagem(item.capa)
+            val nome = rotulo(Generos.semAno(item.titulo), 18f)
+            val estrelas = rotulo("", 14f, 0xFFFFC107)
+            val sinopse = rotulo("", 11f, 0xFFCCCCCC).apply { maxLines = 2 }
+            val genero = rotulo("", 12f, 0xFFCCCCCC)
+            val ids = ColecoesVod.ids(item.titulo, item.serie)
+            val canais = ColecoesVod.filtros.filter { it.id in ids && it.grupo == "Estúdios e canais" }
+            val plataforma = canais.firstOrNull { f ->
+                listOf("Netflix", "Disney", "HBO", "Max", "Prime", "Amazon", "Apple", "Paramount", "Globoplay")
+                    .any { f.rotulo.contains(it, ignoreCase = true) }
+            } ?: canais.firstOrNull()
+            val textos = caixa(true).apply {
+                addView(caixa().apply {
+                    addView(nome)
+                    addView(estrelas, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(10) })
+                })
+                addView(sinopse)
+            }
+            val faixa = caixa().apply {
+                setBackgroundColor(0xA6000000.toInt())
+                setPadding(px(20), px(10), px(20), px(12))
+                addView(textos, LinearLayout.LayoutParams(0, -2, 1f))
+                addView(genero, LinearLayout.LayoutParams(-2, -2).apply { marginStart = px(16) })
+            }
+            val card = android.widget.FrameLayout(this).apply {
+                background = forma(0xFF2B2B2B, 14)
+                clipToOutline = true
+                addView(fundo, android.widget.FrameLayout.LayoutParams(-1, -1))
+                addView(faixa, android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+                plataforma?.let {
+                    addView(rotulo(it.rotulo, 13f).apply { setShadowLayer(6f, 0f, 1f, 0xFF000000.toInt()) },
+                        android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.END)
+                            .apply { setMargins(0, px(16), px(20), 0) })
+                }
+                clicavel(14) { abrirItem(item) }
+                setOnFocusChangeListener { v, tem -> if (tem) v.post { rolagem.smoothScrollTo(v.left - sobra, 0) } }
+            }
+            linha.addView(card, LinearLayout.LayoutParams(larguraDoCard, -1).apply { marginEnd = px(18) })
+            lifecycleScope.launch(semDerrubar) {
+                val ficha = Detalhes.de(item.titulo, item.serie, null) ?: return@launch
+                ficha.fundo?.takeIf { it.isNotBlank() }?.let { fundo.load(it) }
+                if (ficha.nota > 0) {
+                    val cheias = Math.round(ficha.nota.toFloat() / 2).coerceIn(0, 5)
+                    estrelas.text = "★".repeat(cheias) + "☆".repeat(5 - cheias)
+                }
+                sinopse.text = ficha.sinopse
+                genero.text = ficha.generos.firstOrNull().orEmpty()
+            }
+        }
+        linha.post { linha.getChildAt(0)?.requestFocus() }
+    }
+
+    private fun montarPopulares(raiz: LinearLayout, itens: List<Destaques.Item>, margem: Int, altura: Int) {
+        val area = caixa(true)
+        var modo = 0
+        fun cartaz(item: Destaques.Item) = android.widget.FrameLayout(this).apply {
+            background = forma(0xFF2B2B2B, 10)
+            clipToOutline = true
+            contentDescription = item.titulo
+            addView(rotulo(Generos.semAno(item.titulo), 12f, 0xFFCCCCCC).apply { gravity = Gravity.CENTER },
+                android.widget.FrameLayout.LayoutParams(-1, -1))
+            val capa = imagem(item.capa)
+            addView(capa, android.widget.FrameLayout.LayoutParams(-1, -1))
+            if (item.capa.isBlank()) lifecycleScope.launch(semDerrubar) {
+                Capas.capa(item.titulo, item.serie)?.let { capa.load(it) }
+            }
+            clicavel(10) { abrirItem(item) }
+        }
+        val larguraDoCartaz = (altura * 0.2f).toInt()
+        val alturaDoCartaz = (altura * 0.3f).toInt()
+        fun medida(l: Int = larguraDoCartaz) = LinearLayout.LayoutParams(l, alturaDoCartaz).apply { marginEnd = px(14) }
+        fun desenhar() {
+            area.removeAllViews()
+            when (modo) {
+                1 -> itens.forEach { item ->
+                    area.addView(rotulo(Generos.semAno(item.titulo), 14f).apply {
+                        background = forma(0xFF2B2B2B, 8)
+                        setPadding(px(16), px(10), px(16), px(10))
+                        clicavel(8) { abrirItem(item) }
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(6); marginEnd = margem })
+                }
+                2 -> {
+                    val colunas = ((resources.displayMetrics.widthPixels - 2 * margem) / (larguraDoCartaz + px(14))).coerceAtLeast(1)
+                    itens.chunked(colunas).forEach { grupo ->
+                        area.addView(caixa().apply { grupo.forEach { addView(cartaz(it), medida()) } },
+                            LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = px(14) })
+                    }
+                }
+                else -> area.addView(android.widget.HorizontalScrollView(this).apply {
+                    isHorizontalScrollBarEnabled = false
+                    addView(caixa().apply { itens.forEach { addView(cartaz(it), medida()) } })
+                })
+            }
+        }
+        fun botao(icone: Int, novo: Int, nome: String) = ImageView(this).apply {
+            setImageResource(icone)
+            setColorFilter(0xFF222222.toInt())
+            setPadding(px(7), px(7), px(7), px(7))
+            background = forma(0xFFEEEEEE, 6)
+            contentDescription = nome
+            clicavel(6) {
+                modo = if (modo == novo) 0 else novo
+                desenhar()
+            }
+        }
+        val controles = caixa()
+        controles.addView(rotulo("Category  ▾", 13f, 0xFF222222).apply {
+            background = forma(0xFFEEEEEE, 6)
+            setPadding(px(14), px(7), px(14), px(7))
+            clicavel(6) { GradeActivity.abrirComFiltro(this@PaginaActivity, tipo, "genero") }
+        })
+        controles.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+        controles.addView(botao(R.drawable.ic_list, 1, "Lista"), LinearLayout.LayoutParams(px(34), px(34)))
+        controles.addView(botao(R.drawable.ic_grid, 2, "Grade"),
+            LinearLayout.LayoutParams(px(34), px(34)).apply { marginStart = px(10) })
+        val titulo = caixa()
+        titulo.addView(rotulo("POPULAR", 14f), LinearLayout.LayoutParams(0, -2, 1f))
+        titulo.addView(rotulo("SEE ALL ›", 12f).apply {
+            setPadding(px(8), px(4), px(8), px(4))
+            clicavel(6) { GradeActivity.abrir(this@PaginaActivity, tipo) }
+        })
+        fun comMargem() = LinearLayout.LayoutParams(-1, -2).apply { setMargins(margem, px(10), margem, 0) }
+        raiz.addView(controles, comMargem())
+        raiz.addView(titulo, comMargem())
+        raiz.addView(area, LinearLayout.LayoutParams(-1, -2).apply { setMargins(margem, px(10), 0, px(20)) })
+        desenhar()
     }
 
     /** O que está na tela, para a volta não refazer tudo. */
