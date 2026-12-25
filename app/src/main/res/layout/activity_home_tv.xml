@@ -22,6 +22,12 @@
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/homeProximoTitulo" android:textSize="13sp" android:textColor="#FFFFFF" android:maxLines="4" android:ellipsize="end" android:textStyle="bold" />
 </LinearLayout>
 </LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/homeEsportesGrupo" android:orientation="vertical" android:layout_marginTop="16dp" android:visibility="gone">
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Canais de esportes" android:textSize="16sp" android:textColor="#FFFFFF" android:textStyle="bold" />
+<HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:clipToPadding="false" android:padding="6dp">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/homeEsportes" android:orientation="horizontal" />
+</HorizontalScrollView>
+</LinearLayout>
 <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/homeFilmesGrupo" android:orientation="vertical" android:layout_marginTop="16dp" android:visibility="gone">
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
 <View android:layout_width="3dp" android:layout_height="18dp" android:background="#FFFFFF" android:layout_marginEnd="8dp" />
