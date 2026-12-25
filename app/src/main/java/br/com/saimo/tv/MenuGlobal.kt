@@ -242,7 +242,7 @@ object MenuGlobal {
         if (av != null) v.setImageDrawable(av) else v.setImageResource(R.mipmap.ic_launcher)
     }
 
-    private fun ir(tela: Activity, aba: Aba, atual: Aba) {
+    fun ir(tela: Activity, aba: Aba, atual: Aba) {
         if (aba == atual) return
         val inicio = Intent(tela, EscolhaActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -391,6 +391,9 @@ abstract class TelaComMenu : AppCompatActivity() {
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF17181C.toInt()))
     }
 
+    /** Menu lateral próprio da tela (a inicial da TV); nulo usa o menu global. */
+    protected open fun criarMenuLateral(): View? = null
+
     /** O título do cabeçalho no celular (nulo: só o voltar; o layout já traz o título). */
     protected open val tituloNoCelular: String? = null
 
@@ -441,9 +444,11 @@ abstract class TelaComMenu : AppCompatActivity() {
         val raiz = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val celular = BuildConfig.FLAVOR == "celular"
         // No celular, no lugar do menu de TV: um cabeçalho com voltar (e as barras do sistema respeitadas).
-        val barra = if (celular) cabecalhoDoCelular(raiz) else MenuGlobal.criar(this, aba, { aoFocarMenu() }, aoMenuInicio)
+        val lateral = if (celular) null else criarMenuLateral()
+        if (lateral != null) raiz.orientation = LinearLayout.HORIZONTAL
+        val barra = if (celular) cabecalhoDoCelular(raiz) else lateral ?: MenuGlobal.criar(this, aba, { aoFocarMenu() }, aoMenuInicio)
         barraMenu = if (celular) null else barra
-        val lugar = if (celular) null else br.com.saimo.tv.tema.LugarDoMenu.de(this)
+        val lugar = if (celular || lateral != null) null else br.com.saimo.tv.tema.LugarDoMenu.de(this)
         if (lugar == null) raiz.addView(barra)
         // O conteúdo e, por cima, o estado vazio (escondido até alguém pedir).
         val moldura = android.widget.FrameLayout(this)
@@ -465,7 +470,8 @@ abstract class TelaComMenu : AppCompatActivity() {
             Icones.inicio(this, R.drawable.ic_list)
             setOnClickListener { AddonsTela.abrir(this@TelaComMenu) }
         }
-        if (lugar == null) raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
+        if (lateral != null) raiz.addView(moldura, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 0.78f))
+        else if (lugar == null) raiz.addView(moldura, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         else lugar.montar(raiz, barra, moldura)
         // Menu do tema numa beirada: a imagem do título em foco (e a da ficha) cobre a tela
         // inteira, por trás dele, sem emenda entre o menu e o resto.
