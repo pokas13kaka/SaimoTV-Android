@@ -484,7 +484,8 @@
             android:paddingBottom="10dp"
             android:text="@string/list_legend"
             android:textColor="@color/text_faint"
-            android:textSize="15sp" />
+            android:textSize="15sp"
+            android:visibility="gone" />
     </LinearLayout>
 
     <!-- Teclado na tela, para controle sem teclas numéricas. -->
