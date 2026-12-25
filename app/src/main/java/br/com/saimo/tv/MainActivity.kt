@@ -1397,11 +1397,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         previaCanal.text =
             listOfNotNull(numeroDe(canal).takeIf { it > 0 }?.toString(), canal.name).joinToString("  ")
         previaAgora.text = agora?.title ?: getString(R.string.previa_sem_guia)
-        previaDetalhe.text = listOfNotNull(
-            agora?.let { getString(R.string.times, clock.format(Date(it.start)), clock.format(Date(it.stop)),
-                ((it.stop - System.currentTimeMillis()) / 60_000L).coerceAtLeast(0)) },
-            depois?.let { getString(R.string.up_next, it.title) },
-        ).joinToString("\n")
+        // Não exibir horários no painel de prévia; manter apenas o próximo programa.
+        previaDetalhe.text = depois?.let { getString(R.string.up_next, it.title) }.orEmpty()
+        previaDetalhe.visibility = if (previaDetalhe.text.isNullOrBlank()) View.GONE else View.VISIBLE
         previa.visibility = if (listPanel.visibility == View.VISIBLE) View.VISIBLE else View.GONE
         val categoriaAtual = categoriaVisual(canal) ?: "Todos"
         val caixa = secoesItens
