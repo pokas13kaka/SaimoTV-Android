@@ -259,6 +259,12 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
             listOf<View>(playerView, findViewById(R.id.player2), findViewById(R.id.multiTela))
         }
         listPanel = findViewById(R.id.listPanel)
+        // A experiência de canais ocupa a faixa inferior em toda a largura,
+        // mantendo a transmissão visível como fundo cinematográfico.
+        listPanel.layoutParams = listPanel.layoutParams.apply {
+            width = ViewGroup.LayoutParams.MATCH_PARENT
+            height = (resources.displayMetrics.heightPixels * 0.56f).toInt()
+        }
         channels = findViewById(R.id.channels)
         listCount = findViewById(R.id.listCount)
         banner = findViewById(R.id.banner)
@@ -302,7 +308,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         // quando a de hoje chegar, para o app nunca abrir sem canais.
         // Já lida pela tela inicial na maioria das vezes: não relê o disco.
         if (Remote.channels.isEmpty()) Remote.loadCached(this)
-        channels.layoutManager = LinearLayoutManager(this)
+        channels.layoutManager = LinearLayoutManager(this, RecyclerView.HORIZONTAL, false)
         channels.adapter = adapter
         // O foco pode entrar na lista sem passar por focusRow (vindo do menu do
         // topo, do título "Canais" ou das seções): o índice acompanha a linha
@@ -854,7 +860,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                     !listOpen -> { openList(); true }
                     // Na lista, esquerda sobe para as seções: dali, esquerda e
                     // direita pulam de Esportes para Notícias sem descer 900 canais.
-                    channels.hasFocus() -> { focarSecaoAtual(); true }
+                    channels.hasFocus() -> { moverFoco(-passo(event)); true }
                     else -> super.onKeyDown(keyCode, event)
                 }
             }
@@ -881,7 +887,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                     !listOpen -> { zapear(-1); true }
                     // Canal+ / Canal− na lista pulam de seção em seção.
                     channels.hasFocus() && keyCode == KeyEvent.KEYCODE_CHANNEL_UP -> { pularSecao(-1); true }
-                    channels.hasFocus() -> { moverFoco(-passo(event)); true }
+                    channels.hasFocus() -> { focarSecaoAtual(); true }
                     else -> super.onKeyDown(keyCode, event)
                 }
             }
@@ -909,10 +915,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_GUIDE -> {
                 when {
                     !listOpen -> { openGuide(); true }
-                    // Na lista, a direita fecha a lista e volta ao canal em tela cheia
-                    // (as fontes ficam no OK longo / menu do canal).
+                    // Carrossel horizontal: direita avança pelos canais; GUIDE
+                    // continua abrindo a programação quando não está na lista.
                     keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && channels.hasFocus() -> {
-                        closeList(); true
+                        moverFoco(passo(event)); true
                     }
                     else -> super.onKeyDown(keyCode, event)
                 }
@@ -1851,7 +1857,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         raiz.addView(barra, android.widget.FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         // A lista começa abaixo do menu.
-        listPanel.setPadding(listPanel.paddingLeft, (46 * resources.displayMetrics.density).toInt(),
+        // O menu fica no topo, fora da faixa inferior; não reservar altura
+        // dentro do painel de canais.
+        listPanel.setPadding(listPanel.paddingLeft, (8 * resources.displayMetrics.density).toInt(),
             listPanel.paddingRight, listPanel.paddingBottom)
     }
 
@@ -2038,7 +2046,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         listaFoco = index
         mostrarPrevia(index)
         (channels.layoutManager as LinearLayoutManager)
-            .scrollToPositionWithOffset(index, channels.height / 3)
+            .scrollToPositionWithOffset(index, (12 * resources.displayMetrics.density).toInt())
         channels.post {
             if (geracao != focoGeracao) return@post
             if (channels.findViewHolderForAdapterPosition(index)?.itemView?.requestFocus() == true) return@post
@@ -2056,22 +2064,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
      */
     private fun encaixarAoLadoDaLista() {
         if (listPanel.visibility != View.VISIBLE) return
-        paineis?.let { p ->
-            val e = resources.displayMetrics.widthPixels / 1920f; val j = p.t.janela
-            palco.encaixar(j.x * e, j.y * e, (j.x + j.w) * e, (j.y + j.h) * e)
-            return
-        }
-        val d = resources.displayMetrics.density
-        val raiz = findViewById<ViewGroup>(android.R.id.content).getChildAt(0)
-        val margem = 16 * d
-        val topo = faixaDoMenu("topo") + margem / 2
-        val previa = findViewById<View>(R.id.previa)
-        // O cartão de prévia fica embaixo à direita; o vídeo para logo acima
-        // dele — pela posição real do cartão, e não pela altura lida antes do
-        // layout, que sobrava e deixava o vídeo menor do que cabia.
-        val baixo = if (previa.visibility == View.VISIBLE && previa.top > 0) previa.top - 8 * d
-                    else raiz.height - faixaDoMenu("baixo") - (150 * d + 40 * d + 8 * d)
-        palco.encaixar(faixaDoMenu("esquerda") + panelWidth() + margem, topo, raiz.width - faixaDoMenu("direita") - margem, baixo)
+        // Redesign da experiência de canais: a imagem do canal continua em
+        // tela cheia como fundo cinematográfico. A lista e a prévia do EPG são
+        // camadas translúcidas por cima, sem redimensionar nem interromper o player.
+        palco.soltar()
     }
 
     override fun painelAbriu(larguraPx: Int) {
