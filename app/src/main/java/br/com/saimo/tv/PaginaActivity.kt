@@ -113,7 +113,8 @@ open class PaginaActivity : TelaComMenu() {
         tipo = tipoDaPagina()
         vitrine = BuildConfig.FLAVOR != "celular" && !intent.getBooleanExtra(COMPLETA, false) &&
             (tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES)
-        if (vitrine) { montarVitrine(); return }
+        // Filmes e Séries usam a mesma grade das outras categorias (carrega mais rápido).
+        if (vitrine) { GradeActivity.abrir(this, tipo); finish(); return }
         setContentView(R.layout.activity_pagina)
         filas = findViewById(R.id.inicioFilas)
         filas.layoutManager = Inicio.Filas(this)

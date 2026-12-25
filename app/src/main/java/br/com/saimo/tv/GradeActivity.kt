@@ -187,11 +187,19 @@ class GradeActivity : TelaComMenu() {
             })
         }
         atualizarBotoes()
+        visual = GradeVisual(this, tipo, genero).also { it.montar() }
         lifecycleScope.launch(semDerrubar) { carregar() }
     }
 
+    private var visual: GradeVisual? = null
+
+    /** Na TV, as grades não têm o menu do topo: o espaço é dos filtros. */
+    override fun criarMenuLateral(): View? =
+        View(this).apply { layoutParams = android.widget.LinearLayout.LayoutParams(0, 0) }
+
     override fun onResume() {
         super.onResume()
+        visual?.atualizarContinuar()
         // Favoritos mudam de dentro da ficha; a grade de favoritos se refaz.
         if (tipo == FAVORITOS && todos.isNotEmpty()) lifecycleScope.launch(semDerrubar) { carregar() }
         else adaptador.notifyDataSetChanged()

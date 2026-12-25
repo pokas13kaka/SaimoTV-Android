@@ -403,7 +403,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             quandoAberturaAcabar { focarBotaoDoVazio() }
         } else {
             esconderVazio()
-            conteudo.visibility = if (catalogoAberto) View.INVISIBLE else View.VISIBLE
+            conteudo.visibility = View.VISIBLE
             if (primeiraVez) {
                 primeiraVez = false
                 quandoAberturaAcabar { focarPrimeiro() }
@@ -559,16 +559,26 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             painelCatalogo = it
         }
         painel.visibility = View.VISIBLE
-        conteudo.visibility = View.INVISIBLE
+        desfocarFundo(true)
         marcarNoMenu(Aba.ON_DEMAND)
         painel.post { painel.requestFocus(View.FOCUS_DOWN) }
     }
 
     private fun fecharCatalogo() {
         painelCatalogo?.visibility = View.GONE
-        conteudo.visibility = View.VISIBLE
+        desfocarFundo(false)
         marcarNoMenu(Aba.INICIO)
         recolherMenu(false)
+    }
+
+    /** A tela inicial vira o fundo do Catálogo: borrada (Android 12+) ou só apagada. */
+    private fun desfocarFundo(sim: Boolean) {
+        val borra = android.os.Build.VERSION.SDK_INT >= 31
+        if (borra) conteudo.setRenderEffect(if (sim)
+            android.graphics.RenderEffect.createBlurEffect(40f, 40f, android.graphics.Shader.TileMode.CLAMP) else null)
+        conteudo.alpha = if (!sim) 1f else if (borra) 0.45f else 0.12f
+        (conteudo as android.view.ViewGroup).descendantFocusability =
+            if (sim) android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS else android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
     }
 
     private fun marcarNoMenu(aba: Aba) = itensDoMenu.forEach { (v, _) -> v.isSelected = v.tag == aba }

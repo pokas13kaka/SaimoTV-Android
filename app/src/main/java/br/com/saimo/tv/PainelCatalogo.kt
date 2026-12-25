@@ -32,16 +32,13 @@ object PainelCatalogo {
             if (largura > 0) setStroke(px(largura), borda)
         }
 
-        fun pagina(nome: String, cor: Long, tipo: String) = Categoria(nome, cor.toInt(), tipo) {
-            tela.startActivity(PaginaActivity.intent(tela, tipo))
-        }
         fun grade(nome: String, cor: Long, tipo: String, genero: String = "") =
             Categoria(nome, cor.toInt(), tipo, genero) { GradeActivity.abrir(tela, tipo, genero) }
 
         // Filmes e Séries sempre primeiro.
         val categorias = listOf(
-            pagina("FILMES", 0x555A6272, GradeActivity.FILMES),
-            pagina("SÉRIES", 0x77135A8C, GradeActivity.SERIES),
+            grade("FILMES", 0x555A6272, GradeActivity.FILMES),
+            grade("SÉRIES", 0x77135A8C, GradeActivity.SERIES),
             grade("NOVELAS", 0x776A1E4A, GradeActivity.NOVELAS),
             grade("INFANTIL", 0x770B5C99, GradeActivity.KIDS),
             grade("NOVIDADES", 0x88801020, GradeActivity.TUDO),
@@ -56,7 +53,6 @@ object PainelCatalogo {
 
         val corpo = LinearLayout(tela).apply {
             orientation = LinearLayout.VERTICAL
-            background = forma(0x33FFFFFF, 0x44FFFFFF, 1)
             setPadding(px(10), px(10), px(10), px(10))
         }
         val altura = (tela.resources.displayMetrics.heightPixels * 0.23f).toInt()
@@ -64,19 +60,23 @@ object PainelCatalogo {
         categorias.chunked(4).forEach { grupo ->
             val linha = LinearLayout(tela).apply { tag = "catalogo" }
             grupo.forEach { c ->
-                val imagem = ImageView(tela).apply { scaleType = ImageView.ScaleType.CENTER_CROP; alpha = 0.6f }
+                val imagem = ImageView(tela).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
                 imagens += c to imagem
                 val cartao = FrameLayout(tela).apply {
                     background = forma(0xFF15161F.toInt())
                     clipToOutline = true
                     addView(imagem, -1, -1)
-                    addView(View(tela).apply { setBackgroundColor(c.cor) }, -1, -1)
+                    addView(View(tela).apply {
+                        background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                            intArrayOf(c.cor or 0xEE000000.toInt(), c.cor and 0x00FFFFFF))
+                    }, -1, -1)
                     addView(TextView(tela).apply {
                         text = c.nome
                         textSize = 18f
                         setTextColor(-1)
                         setShadowLayer(8f, 0f, 2f, 0xFF000000.toInt())
-                        gravity = Gravity.CENTER
+                        gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+                        setPadding(0, 0, 0, px(10))
                     }, -1, -1)
                     foreground = StateListDrawable().apply {
                         addState(intArrayOf(android.R.attr.state_focused), forma(0, -1, 3))
@@ -112,6 +112,10 @@ object PainelCatalogo {
 
         // Cada cartão ganha a capa de um título da própria categoria.
         tela.lifecycleScope.launch(semDerrubar) {
+            // Primeiro os destaques (rápidos): nenhum cartão fica só com o nome.
+            val rapidas = Destaques.filas(tela).flatMap { it.itens }.map { it.capa }
+                .filter { it.isNotBlank() }.distinct()
+            if (rapidas.isNotEmpty()) imagens.forEachIndexed { i, par -> par.second.load(rapidas[i % rapidas.size]) }
             Generos.carregar(tela)
             CategoriasVod.carregar(tela)
             val capas = withContext(Dispatchers.Default) {
