@@ -136,7 +136,7 @@ class GradeActivity : TelaComMenu() {
         colecaoFiltro = intent.getStringExtra(COLECAO_ID)
         // Sem o código não há Extras — nem por um atalho antigo.
         if (tipo == EXTRAS && !Unlock.unlocked) { finish(); return }
-        setContentView(R.layout.activity_grade)
+        setContentView(if (tipo == SERIES) R.layout.activity_grade_series else R.layout.activity_grade)
         if (Vr.ativo) findViewById<TextView>(R.id.gradeDica)?.setText(R.string.vr_grade_dica)
         capas = findViewById(R.id.gradeCapas)
         letras = findViewById(R.id.gradeLetras)
@@ -603,7 +603,7 @@ class GradeActivity : TelaComMenu() {
         }
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
-            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_capa, parent, false)
+            val view = LayoutInflater.from(parent.context).inflate(if (tipo == SERIES) R.layout.item_capa_series else R.layout.item_capa, parent, false)
             // A capa ocupa a coluna inteira, na proporção do pôster.
             val largura = (parent.width - parent.paddingStart - parent.paddingEnd) / (capas.layoutManager as GridLayoutManager).spanCount
             if (largura > 0) {
