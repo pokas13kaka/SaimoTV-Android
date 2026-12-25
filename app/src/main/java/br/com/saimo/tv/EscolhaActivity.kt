@@ -46,6 +46,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private var animacaoMenu: android.animation.ValueAnimator? = null
     private var canaisDoPainel: List<Channel?> = emptyList()
     private var larguraDoCartao = 0
+    private var fundoDesfocado: ImageView? = null
     private val relogioDoGuia = object : Runnable {
         override fun run() {
             mostrarDestaque()
@@ -544,7 +545,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         return ScrollView(this).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
-            setBackgroundColor(0xFF050507.toInt())
+            setBackgroundColor(0x33AEB7E8)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, MENU_ABERTO)
             addView(lista)
         }
@@ -562,6 +563,10 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     private fun montarDestaque() {
+        montarFundo()
+        // Sem relógio: o painel sobe para o lugar dele.
+        findViewById<View>(R.id.homeRelogio).visibility = View.GONE
+        (findViewById<View>(R.id.inicioCards).layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
         // Proporcional à altura da tela, para as faixas aparecerem embaixo.
         findViewById<View>(R.id.inicioCards).layoutParams.height = (resources.displayMetrics.heightPixels * 0.52f).toInt()
         // O painel acompanha a largura: cresce quando o menu recolhe.
@@ -577,11 +582,46 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { antigo, novo ->
             if (antigo == null || novo == null || antigo === novo) return@addOnGlobalFocusChangeListener
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
+            // O fundo acompanha o filme ou canal em destaque.
+            val dados = novo.tag
+            if (dados is Partes) mudarFundo(dados.arte.tag as? String ?: dados.logo.tag as? String)
+            else if ((novo.parent as? View)?.id == R.id.homeFilmes) mudarFundo(dados as? String)
             val faixa = novo.parent as? View
             if (faixa?.id == R.id.menuGlobalAbas) recolherMenu(false)
             else if (antigo.parent === faixa && (faixa?.id == R.id.homeFilmes || faixa?.id == R.id.homeHeroLista)) recolherMenu(true)
         }
         mostrarDestaque()
+    }
+
+    /** Imagem borrada atrás de tudo, para o menu transparente ter o que mostrar. */
+    private fun montarFundo() {
+        (findViewById<View>(R.id.inicioConteudo).parent as View).background = null
+        val imagem = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            if (android.os.Build.VERSION.SDK_INT >= 31) setRenderEffect(android.graphics.RenderEffect
+                .createBlurEffect(50f, 50f, android.graphics.Shader.TileMode.CLAMP))
+        }
+        fundoDesfocado = imagem
+        val fundo = FrameLayout(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF414866.toInt(), 0xFF17191F.toInt(), 0xFF050507.toInt()))
+            addView(imagem, FrameLayout.LayoutParams(-1, -1))
+            // Véu escuro para o texto continuar legível.
+            addView(View(this@EscolhaActivity).apply { setBackgroundColor(0x80050507.toInt()) },
+                FrameLayout.LayoutParams(-1, -1))
+        }
+        findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundo, 0, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    private fun mudarFundo(endereco: String?) {
+        val imagem = fundoDesfocado ?: return
+        if (endereco.isNullOrBlank() || imagem.tag == endereco) return
+        imagem.tag = endereco
+        // Decodificada bem pequena e esticada: fica borrada em qualquer Android.
+        imagem.load(endereco) {
+            size(48, 48)
+            precision(coil3.size.Precision.EXACT)
+        }
     }
 
     private fun ajustarCartoes() {
@@ -768,8 +808,16 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 }
             }
             linha.addView(cartao, LinearLayout.LayoutParams(dp(if (menuRecolhido) 118 else 100), dp(if (menuRecolhido) 172 else 146)).apply { marginEnd = dp(10) })
-            if (item.capa.isNotEmpty()) capa.load(item.capa)
-            else lifecycleScope.launch(semDerrubar) { Capas.capa(item.titulo, false)?.let { capa.load(it) } }
+            if (item.capa.isNotEmpty()) {
+                cartao.tag = item.capa
+                capa.load(item.capa)
+                if (fundoDesfocado?.tag == null) mudarFundo(item.capa)
+            } else lifecycleScope.launch(semDerrubar) {
+                Capas.capa(item.titulo, false)?.let {
+                    cartao.tag = it
+                    capa.load(it)
+                }
+            }
         }
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
     }
