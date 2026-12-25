@@ -2154,7 +2154,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         }
         bannerProgramme.visibility = View.VISIBLE
         bannerProgress.visibility = View.VISIBLE
-        bannerTimes.visibility = View.VISIBLE
+        bannerTimes.visibility = View.GONE
         bannerProgramme.text = listOfNotNull(onAir.title, onAir.shortDetail).joinToString(" · ")
         bannerProgress.progress = (onAir.progress(now) * 1000).toInt()
         val remaining = ((onAir.stop - now) / 60_000L).coerceAtLeast(0)
