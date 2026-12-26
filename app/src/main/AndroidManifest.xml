@@ -29,9 +29,9 @@
     <application
         android:name=".SaimoApp"
         android:allowBackup="true"
-        android:banner="@drawable/banner"
-        android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round"
+        android:banner="@drawable/nexa_banner"
+        android:icon="@mipmap/nexa"
+        android:roundIcon="@mipmap/nexa"
         android:label="@string/app_name"
         android:largeHeap="true"
         android:enableOnBackInvokedCallback="false"
