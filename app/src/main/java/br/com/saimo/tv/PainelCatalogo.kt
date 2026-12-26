@@ -138,6 +138,7 @@ object PainelCatalogo {
         return ScrollView(tela).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
+            setBackgroundColor(0xFF000000.toInt())
             setPadding(px(16), px(16), px(16), px(16))
             addView(corpo)
         }

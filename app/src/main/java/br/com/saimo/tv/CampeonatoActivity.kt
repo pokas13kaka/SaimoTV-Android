@@ -47,6 +47,7 @@ class CampeonatoActivity : TelaComMenu() {
         setContentView(R.layout.activity_campeonato)
         barraMenu?.visibility = View.GONE
         findViewById<View>(R.id.campeonatoInicio).setOnClickListener { MenuGlobal.ir(this, Aba.INICIO, Aba.NENHUMA) }
+        findViewById<View>(R.id.campeonatoAgenda).visibility = View.GONE
         findViewById<View>(R.id.campeonatoAgenda).setOnClickListener { MenuGlobal.ir(this, Aba.EVENTOS, Aba.NENHUMA) }
         montarTopo()
         carregar()
