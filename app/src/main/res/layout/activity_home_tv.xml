@@ -9,7 +9,16 @@
 <LinearLayout android:id="@+id/homeHeroLista" android:layout_width="wrap_content" android:layout_height="match_parent" android:orientation="horizontal" />
 </HorizontalScrollView>
 </LinearLayout>
-<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/homeFilmesGrupo" android:orientation="vertical" android:layout_marginTop="16dp" android:visibility="gone">
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:layout_marginTop="16dp">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
+<View android:layout_width="3dp" android:layout_height="18dp" android:background="#FFFFFF" android:layout_marginEnd="8dp" />
+<TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="CAMPEONATOS" android:textSize="16sp" android:textColor="#FFFFFF" android:textStyle="bold" />
+</LinearLayout>
+<HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:scrollbars="none" android:clipToPadding="false" android:padding="6dp">
+<LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/homeLigas" android:orientation="horizontal" />
+</HorizontalScrollView>
+</LinearLayout>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:id="@+id/homeFilmesGrupo" android:orientation="vertical" android:layout_marginTop="24dp" android:visibility="gone">
 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
 <View android:layout_width="3dp" android:layout_height="18dp" android:background="#FFFFFF" android:layout_marginEnd="8dp" />
 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:id="@+id/homeFilmesTitulo" android:textSize="16sp" android:textColor="#FFFFFF" android:textAllCaps="true" android:textStyle="bold" />

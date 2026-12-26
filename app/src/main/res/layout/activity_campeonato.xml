@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Página de um campeonato: ícones à esquerda, conteúdo montado no código. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#FF000000"
+    android:orientation="horizontal">
+
+    <LinearLayout
+        android:layout_width="68dp"
+        android:layout_height="match_parent"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingTop="48dp">
+        <ImageView android:id="@+id/campeonatoInicio" android:layout_width="42dp" android:layout_height="42dp"
+            android:padding="9dp" android:background="@drawable/item_painel" android:focusable="true"
+            android:contentDescription="@string/menu_inicio" android:src="@drawable/ic_home"
+            android:tint="@color/texto_botao_ficha" />
+        <ImageView android:id="@+id/campeonatoAgenda" android:layout_width="42dp" android:layout_height="42dp"
+            android:layout_marginTop="20dp" android:padding="9dp" android:background="@drawable/item_painel"
+            android:focusable="true" android:contentDescription="@string/menu_eventos"
+            android:src="@drawable/ic_football" android:tint="@color/texto_botao_ficha" />
+    </LinearLayout>
+
+    <ScrollView
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:focusable="false"
+        android:scrollbars="none">
+        <LinearLayout
+            android:id="@+id/campeonatoRaiz"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="20dp" />
+    </ScrollView>
+</LinearLayout>
