@@ -878,7 +878,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             KeyEvent.KEYCODE_LAST_CHANNEL -> { canalAnterior(); true }
             KeyEvent.KEYCODE_DPAD_LEFT -> {
                 when {
-                    !listOpen -> { openList(); true }
+                    !listOpen -> true
                     // Na lista, esquerda sobe para as seções: dali, esquerda e
                     // direita pulam de Esportes para Notícias sem descer 900 canais.
                     channels.hasFocus() -> { moverFoco(-passo(event)); true }
@@ -905,7 +905,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             // para ele, sem depender da busca espacial do sistema.
             KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP, KeyEvent.KEYCODE_MEDIA_PREVIOUS -> {
                 when {
-                    !listOpen -> { zapear(-1); true }
+                    // Seta para cima não faz nada; as teclas CANAL seguem trocando.
+                    !listOpen -> { if (keyCode != KeyEvent.KEYCODE_DPAD_UP) zapear(-1); true }
                     // Canal+ / Canal− na lista pulam de seção em seção.
                     channels.hasFocus() && keyCode == KeyEvent.KEYCODE_CHANNEL_UP -> { pularSecao(-1); true }
                     channels.hasFocus() -> { focarSecaoAtual(); true }
@@ -914,7 +915,12 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             }
             KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN, KeyEvent.KEYCODE_MEDIA_NEXT -> {
                 when {
-                    !listOpen -> { zapear(1); true }
+                    // Seta para baixo abre os canais e as informações.
+                    !listOpen -> {
+                        if (keyCode != KeyEvent.KEYCODE_DPAD_DOWN) zapear(1)
+                        else if (event?.repeatCount == 0) openList()
+                        true
+                    }
                     // Do menu do topo, para baixo volta sempre ao canal da lista.
                     // Antes a busca de foco do sistema decidia: debaixo dos itens
                     // da direita do menu (Favoritos, Rádios, Apoie…) só há o
@@ -935,7 +941,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             KeyEvent.KEYCODE_INFO -> { if (!listOpen) revealBanner(); true }
             KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_GUIDE -> {
                 when {
-                    !listOpen -> { openGuide(); true }
+                    // A programação só abre pelo botão da faixa.
+                    !listOpen -> true
                     // Carrossel horizontal: direita avança pelos canais; GUIDE
                     // continua abrindo a programação quando não está na lista.
                     keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && channels.hasFocus() -> {
@@ -1305,7 +1312,6 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val anterior = Preferencias.canalAnterior?.takeIf { n -> ordered.any { it.name == n } }
         val itens = listOfNotNull(
             Painel.Item(getString(R.string.opcoes_canais), icone = R.drawable.ic_list) { openList() },
-            Painel.Item(getString(R.string.guide), icone = R.drawable.ic_guide) { openGuide() },
             // Rádio não chega aqui (ver teclaNaRadio). Nos óculos não há setas
             // nem toque preciso para trocar de metade, então lá a multi tela
             // não aparece; no celular e no tablet troca-se tocando na metade.
@@ -2743,30 +2749,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val listOpen = listPanel.visibility == View.VISIBLE
         if (!listOpen) {
             when (keyCode) {
-                KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_CHANNEL_UP -> { zapear(-1); return true }
-                KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_CHANNEL_DOWN -> { zapear(1); return true }
-                KeyEvent.KEYCODE_DPAD_LEFT -> { openList(); return true }
-                KeyEvent.KEYCODE_DPAD_RIGHT -> { openGuide(); return true }
-                KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER -> {
-                    if (numpad.visibility == View.VISIBLE) {
-                        padCommit()
-                        return true
-                    }
-                    if (typed.isNotEmpty()) {
-                        handler.removeCallbacks(commitTyped)
-                        commitTyped.run()
-                        return true
-                    }
-                    val faixaNaTela = banner.visibility == View.VISIBLE && banner.alpha > 0.5f
-                    if (multiTela) {
-                        if (faixaNaTela) openList() else revealBanner()
-                    } else if (faixaNaTela) {
-                        escolherFonte(current)
-                    } else {
-                        revealBanner()
-                    }
-                    return true
-                }
+                KeyEvent.KEYCODE_CHANNEL_UP -> { zapear(-1); return true }
+                KeyEvent.KEYCODE_CHANNEL_DOWN -> { zapear(1); return true }
                 KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
                     if (multiTela) { sairDaMultiTela(); return true }
                 }
@@ -2943,16 +2927,10 @@ private class ChannelAdapter(
         // Nos óculos um toque na linha já sintoniza. Focável no modo toque, o
         // primeiro toque só focaria — no TV Box o modo toque nunca entra.
         if (Vr.ativo) holder.itemView.isFocusableInTouchMode = false
-        // O crescimento no foco é o que dá a sensação de resposta imediata sem
-        // custar nada: é a GPU, não uma nova medição de layout.
         vestir?.let {
             it(holder.itemView as android.widget.LinearLayout)
             holder.itemView.setOnFocusChangeListener { _, foco -> holder.secao.visibility = if (foco && !semGrupo) View.VISIBLE else View.GONE }
             return holder
-        }
-        holder.itemView.setOnFocusChangeListener { view, hasFocus ->
-            val scale = if (hasFocus) 1.03f else 1f
-            view.animate().scaleX(scale).scaleY(scale).setDuration(120).start()
         }
         return holder
     }
