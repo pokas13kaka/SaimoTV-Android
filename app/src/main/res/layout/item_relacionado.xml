@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="142dp" android:layout_height="96dp" android:layout_marginEnd="9dp"
+    android:background="@drawable/bg_logo" android:focusable="true"
+    android:foreground="@drawable/home_capa_foco">
+    <ImageView android:id="@+id/relImagem" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:contentDescription="@null" android:scaleType="centerCrop" />
+    <TextView android:id="@+id/relNome" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_gravity="bottom" android:gravity="center" android:padding="5dp" android:maxLines="1"
+        android:ellipsize="end" android:textStyle="bold" android:textColor="#FFFFFFFF" android:textSize="12sp"
+        android:shadowColor="#FF000000" android:shadowRadius="6" android:shadowDy="1" />
+</FrameLayout>
