@@ -48,13 +48,21 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
     private var trabalho: Job? = null
     private val adaptador by lazy { Inicio.Adapter(escopo = lifecycleScope, capaDe = { t, s -> Generos.capa(t, s) }) }
 
-    private var tecladoMinimizado = false
-    private var ultimoFocoTeclado: View? = null
+    /* TV: a tela abre com a barra e as recomendações; o painel (teclado +
+       resultados) só aparece quando a barra é escolhida. No celular o painel é fixo. */
+    private val tv = BuildConfig.FLAVOR != "celular"
+    private var tecladoAberto = false
+    private var recomendados: RecyclerView? = null
+    private var destaques: List<Destaques.Item> = emptyList()
+    private val adaptadorRecomendados by lazy { Inicio.Adapter(escopo = lifecycleScope, capaDe = { t, s -> Generos.capa(t, s) }) }
+    private val voltar = object : androidx.activity.OnBackPressedCallback(false) {
+        override fun handleOnBackPressed() = fecharTeclado()
+    }
 
     private val voz = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
         val dito = r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull() ?: return@registerForActivityResult
         digitado.clear(); digitado.append(dito)
-        if (tecladoMinimizado) expandirTeclado()
+        abrirTeclado()
         atualizar(imediato = true)
     }
 
@@ -88,25 +96,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
                 (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).showSoftInput(e, 0) }
         }
 
-        findViewById<View>(R.id.buscaVoltarTecladoDica)?.setOnClickListener {
-            expandirTeclado()
-            focarTeclado()
-        }
-
-        window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { oldFocus, newFocus ->
-            if (isFinishing || isDestroyed) return@addOnGlobalFocusChangeListener
-            val painelTeclado = findViewById<View>(R.id.buscaPainelTeclado) ?: return@addOnGlobalFocusChangeListener
-            if (newFocus != null) {
-                if (estaDentroDe(newFocus, resultados)) {
-                    if (oldFocus != null && estaDentroDe(oldFocus, painelTeclado)) {
-                        ultimoFocoTeclado = oldFocus
-                    }
-                    minimizarTeclado()
-                } else if (estaDentroDe(newFocus, painelTeclado)) {
-                    expandirTeclado()
-                }
-            }
-        }
+        if (tv) montarTelaDaTv()
 
         // Prepara o índice enquanto a pessoa ainda procura a primeira letra.
         lifecycleScope.launch(semDerrubar) { Generos.carregar(this@BuscaActivity); Vod.entradas(this@BuscaActivity) }
@@ -140,6 +130,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
     override fun preencherTexto(texto: String) {
         digitado.clear()
         digitado.append(texto)
+        abrirTeclado()
         atualizar(imediato = true)
         Connect.notificarMudancaDeEstado()
     }
@@ -187,7 +178,6 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         grade.addView(tecla(getString(R.string.busca_limpar), 2) { digitado.clear(); atualizar(true) })
         val temVoz = packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
         if (temVoz) grade.addView(tecla(getString(R.string.busca_voz), 1) { ouvir() }.also { Icones.so(it as TextView, R.drawable.ic_mic, 1.2f) })
-        focarQuandoPronto { grade.getChildAt(0) }
     }
 
     private fun tecla(texto: String, colunas: Int, acao: () -> Unit): View = TextView(this).apply {
@@ -196,13 +186,13 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         textSize = if (texto.length > 1) 15f else 20f
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         setTextColor(ContextCompat.getColorStateList(context, R.color.texto_botao_ficha))
-        setBackgroundResource(R.drawable.item_painel)
+        setBackgroundResource(if (tv && texto.length > 1) R.drawable.busca_tecla_acao else R.drawable.item_painel)
         isFocusable = true
         setOnClickListener { acao() }
         val d = resources.displayMetrics.density
         layoutParams = GridLayout.LayoutParams().apply {
             width = 0
-            height = (46 * d).toInt()
+            height = ((if (tv) 38 else 46) * d).toInt()
             columnSpec = GridLayout.spec(GridLayout.UNDEFINED, colunas, 1f)
             setMargins((2 * d).toInt(), (2 * d).toInt(), (2 * d).toInt(), (2 * d).toInt())
         }
@@ -217,48 +207,63 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         }
     }
 
-    private fun minimizarTeclado() {
-        if (tecladoMinimizado || BuildConfig.FLAVOR == "celular") return
-        tecladoMinimizado = true
-        val raiz = findViewById<android.view.ViewGroup>(R.id.buscaRaiz)
-        if (raiz != null) {
-            android.transition.TransitionManager.beginDelayedTransition(
-                raiz,
-                android.transition.ChangeBounds().apply {
-                    duration = 200
-                    interpolator = android.view.animation.DecelerateInterpolator()
-                }
-            )
+    /** Esconde o menu global, liga o cabeçalho e a barra e deixa o foco nela. */
+    private fun montarTelaDaTv() {
+        barraMenu?.visibility = View.GONE
+        findViewById<View>(R.id.buscaInicio).setOnClickListener { MenuGlobal.ir(this, Aba.INICIO, Aba.BUSCAR) }
+        recomendados = findViewById<RecyclerView>(R.id.buscaRecomendados).also {
+            it.layoutManager = Inicio.Filas(this)
+            it.adapter = adaptadorRecomendados
         }
-        findViewById<View>(R.id.buscaPainelTeclado)?.visibility = View.GONE
-        findViewById<View>(R.id.buscaMiniHeader)?.visibility = View.VISIBLE
-        atualizarMiniHeader()
+        campo.setOnClickListener { abrirTeclado() }
+        onBackPressedDispatcher.addCallback(this, voltar)
+        lifecycleScope.launch(semDerrubar) {
+            destaques = Destaques.filas(this@BuscaActivity).flatMap { it.itens }.distinctBy { it.titulo }.take(20)
+            montarRecomendados()
+        }
+        // Aberta já com um título (ficha, grade): vai direto aos resultados.
+        if (digitado.isNotEmpty()) abrirTeclado() else focarQuandoPronto { campo }
     }
 
-    private fun expandirTeclado() {
-        if (!tecladoMinimizado) return
-        tecladoMinimizado = false
-        val raiz = findViewById<android.view.ViewGroup>(R.id.buscaRaiz)
-        if (raiz != null) {
-            android.transition.TransitionManager.beginDelayedTransition(
-                raiz,
-                android.transition.ChangeBounds().apply {
-                    duration = 200
-                    interpolator = android.view.animation.DecelerateInterpolator()
-                }
-            )
+    private fun abrirTeclado() {
+        if (!tv) return
+        if (!tecladoAberto) {
+            tecladoAberto = true
+            voltar.isEnabled = true
+            findViewById<View>(R.id.buscaPainel).visibility = View.VISIBLE
+            recomendados?.visibility = View.GONE
         }
-        findViewById<View>(R.id.buscaPainelTeclado)?.visibility = View.VISIBLE
-        findViewById<View>(R.id.buscaMiniHeader)?.visibility = View.GONE
+        val painel = findViewById<View>(R.id.buscaPainel)
+        val atual = currentFocus
+        if (atual == null || !estaDentroDe(atual, painel)) {
+            val grade = findViewById<GridLayout>(R.id.buscaTeclas)
+            focarQuandoPronto { grade.getChildAt(0) }
+        }
     }
 
-    private fun focarTeclado() {
-        val grade = findViewById<GridLayout>(R.id.buscaTeclas)
-        val alvo = ultimoFocoTeclado?.takeIf { it.isAttachedToWindow && it.visibility == View.VISIBLE }
-            ?: grade?.getChildAt(0)
-        alvo?.post {
-            alvo.requestFocus()
-        }
+    private fun fecharTeclado() {
+        if (!tecladoAberto) return
+        tecladoAberto = false
+        voltar.isEnabled = false
+        // O foco sai do painel antes de ele sumir, para não cair no vazio.
+        campo.requestFocus()
+        findViewById<View>(R.id.buscaPainel).visibility = View.GONE
+        montarRecomendados()
+        recomendados?.visibility = View.VISIBLE
+    }
+
+    /** Os destaques do catálogo e, abaixo, as buscas recentes. */
+    private fun montarRecomendados() {
+        if (!tv) return
+        val filas = mutableListOf<Inicio.Fila>()
+        if (destaques.isNotEmpty()) filas += Inicio.Fila(getString(R.string.busca_recomendados), destaques.map { item ->
+            val alvo = Alvo(item.titulo, item.serie, item.letra, item.ano,
+                colecao = if (item.daColecao) item.colecao else "")
+            Inicio.Cartao(item.titulo, item.capa, item.titulo.take(1).uppercase(),
+                procurarCapa = item.serie, alvo = alvo) { FichaActivity.abrir(this, alvo) }
+        })
+        filaDeRecentes()?.let { filas += it }
+        adaptadorRecomendados.trocar(filas)
     }
 
     private fun focarResultados(): Boolean {
@@ -283,41 +288,24 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         return false
     }
 
-    private fun atualizarMiniHeader() {
-        val termo = digitado.toString().trim()
-        val campoMini = findViewById<TextView>(R.id.buscaTermoMini)
-        campoMini?.text = if (termo.isNotEmpty()) "Resultados para: \"$termo\"" else getString(R.string.busca_recentes)
-    }
-
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (event.action == KeyEvent.ACTION_DOWN) {
-            val painelTeclado = findViewById<View>(R.id.buscaPainelTeclado)
-            if (event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && tecladoMinimizado) {
-                val cur = currentFocus
-                if (cur != null && estaDentroDe(cur, resultados)) {
-                    val proximo = cur.focusSearch(View.FOCUS_LEFT)
-                    if (proximo == null || !estaDentroDe(proximo, resultados)) {
-                        expandirTeclado()
-                        focarTeclado()
-                        return true
-                    }
+        if (tv && tecladoAberto && event.action == KeyEvent.ACTION_DOWN) {
+            val foco = currentFocus
+            val grade = findViewById<GridLayout>(R.id.buscaTeclas)
+            if (foco != null && foco.parent === grade) {
+                // Descer da última linha do teclado sai dele.
+                if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && grade.indexOfChild(foco) >= 36) {
+                    fecharTeclado(); return true
                 }
-            } else if (event.keyCode == KeyEvent.KEYCODE_BACK && tecladoMinimizado) {
-                val cur = currentFocus
-                if (cur != null && estaDentroDe(cur, resultados)) {
-                    expandirTeclado()
-                    focarTeclado()
-                    return true
+                if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    val proximo = foco.focusSearch(View.FOCUS_RIGHT)
+                    if ((proximo == null || proximo.parent !== grade) && focarResultados()) return true
                 }
-            } else if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT && !tecladoMinimizado && painelTeclado != null) {
-                val cur = currentFocus
-                if (cur != null && estaDentroDe(cur, painelTeclado)) {
-                    val proximo = cur.focusSearch(View.FOCUS_RIGHT)
-                    if (proximo == null || !estaDentroDe(proximo, painelTeclado)) {
-                        if (focarResultados()) {
-                            return true
-                        }
-                    }
+            } else if (foco != null && event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && estaDentroDe(foco, resultados)) {
+                // Da primeira capa da fileira, volta ao teclado.
+                val fileira = foco.parent as? RecyclerView
+                if (fileira != null && fileira.getChildAdapterPosition(foco) == 0) {
+                    grade.getChildAt(0)?.requestFocus(); return true
                 }
             }
         }
@@ -327,13 +315,13 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
     private fun digitar(t: String) {
         if (digitado.length >= 40) return
         digitado.append(t)
-        if (tecladoMinimizado) expandirTeclado()
+        abrirTeclado()
         atualizar()
     }
 
     private fun apagar() {
         if (digitado.isNotEmpty()) digitado.deleteCharAt(digitado.length - 1)
-        if (tecladoMinimizado) expandirTeclado()
+        abrirTeclado()
         atualizar()
     }
 
@@ -383,7 +371,6 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         val e = campo as? android.widget.EditText
         if (e == null) campo.text = digitado
         else if (e.text.toString() != digitado.toString()) { e.setText(digitado); e.setSelection(e.text.length) }
-        atualizarMiniHeader()
         trabalho?.cancel()
         val termo = digitado.toString().trim()
         trabalho = lifecycleScope.launch(semDerrubar) {
@@ -498,24 +485,27 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         estado.text = if (pronto) getString(R.string.busca_nada, termo) else getString(R.string.vazio_inicio)
     }
 
-    /** Sem nada digitado: as buscas recentes, a um OK. */
+    /** Sem nada digitado: na TV, o convite a digitar (as recentes ficam nas recomendações); no celular, as recentes. */
     private fun mostrarInicio() {
+        val recentes = if (tv) null else filaDeRecentes()
+        adaptador.trocar(listOfNotNull(recentes))
+        estado.visibility = if (recentes == null) View.VISIBLE else View.GONE
+        val pronto = Enderecos.temAlgum || AddonsStore.temAtivo()
+        estado.text = getString(if (pronto) R.string.busca_comece else R.string.vazio_inicio)
+        montarRecomendados()
+    }
+
+    private fun filaDeRecentes(): Inicio.Fila? {
         val recentes = Preferencias.historicoBusca
-        if (recentes.isEmpty()) {
-            adaptador.trocar(emptyList())
-            estado.visibility = View.VISIBLE
-            val pronto = Enderecos.temAlgum || AddonsStore.temAtivo()
-            estado.text = getString(if (pronto) R.string.busca_comece else R.string.vazio_inicio)
-            return
-        }
-        estado.visibility = View.GONE
-        adaptador.trocar(listOf(Inicio.Fila(getString(R.string.busca_recentes), recentes.map { t ->
+        if (recentes.isEmpty()) return null
+        return Inicio.Fila(getString(R.string.busca_recentes), recentes.map { t ->
             Inicio.Cartao(t, "", t.take(1).uppercase(), subtitulo = null) {
-                digitado.clear(); digitado.append(t); atualizar(true)
+                digitado.clear(); digitado.append(t); abrirTeclado(); atualizar(true)
             }
         } + Inicio.Cartao("Limpar buscas", "", "×", subtitulo = null) {
             Preferencias.historicoBusca = emptyList()
+            campo.requestFocus()
             mostrarInicio()
-        }, Inicio.Tipo.LARGO)))
+        }, Inicio.Tipo.LARGO)
     }
 }
