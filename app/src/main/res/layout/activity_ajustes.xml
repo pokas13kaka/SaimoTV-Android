@@ -1,40 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ajustes: uma lista só, agrupada, cada linha dizendo o valor atual. -->
+<!-- Ajustes da TV: título à esquerda, cartões à direita, sem o menu do topo. -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@android:color/transparent"
-    android:orientation="horizontal"
-    android:paddingStart="64dp"
-    android:paddingTop="48dp"
-    android:paddingEnd="64dp">
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#FF000000" android:orientation="vertical"
+    android:paddingStart="40dp" android:paddingEnd="40dp" android:paddingTop="20dp">
 
-    <LinearLayout
-        android:layout_width="360dp"
-        android:layout_height="match_parent"
-        android:orientation="vertical">
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="sans-serif-medium"
-            android:text="@string/ajustes"
-            android:textColor="@color/text_primary"
-            android:textSize="38sp" />
-        <TextView
-            android:id="@+id/ajustesSobre"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:lineSpacingExtra="4dp"
-            android:textColor="@color/text_secondary"
-            android:textSize="17sp" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:id="@+id/ajustesInicio" android:layout_width="wrap_content" android:layout_height="36dp"
+            android:background="@drawable/item_painel" android:focusable="true" android:gravity="center_vertical"
+            android:drawableStart="@drawable/ic_home" android:drawablePadding="8dp"
+            android:paddingStart="12dp" android:paddingEnd="14dp" android:text="@string/menu_inicio"
+            android:textColor="@color/texto_botao_ficha" android:textSize="14sp" />
+        <TextClock android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="end|bottom" android:format12Hour="HH:mm" android:format24Hour="HH:mm"
+            android:textColor="@color/text_primary" android:textSize="15sp" />
+    </FrameLayout>
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:layout_marginTop="18dp" android:orientation="horizontal">
+        <LinearLayout android:layout_width="220dp" android:layout_height="match_parent"
+            android:gravity="center_horizontal" android:orientation="vertical" android:paddingTop="6dp">
+            <ImageView android:layout_width="72dp" android:layout_height="72dp"
+                android:contentDescription="@null" android:src="@drawable/ic_settings" android:tint="#FFFFFFFF" />
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:text="@string/ajustes" android:textStyle="bold"
+                android:textColor="@color/text_primary" android:textSize="32sp" />
+            <TextView android:layout_width="170dp" android:layout_height="wrap_content"
+                android:layout_marginTop="6dp" android:gravity="center" android:text="@string/ajustes_frase"
+                android:textColor="@color/text_secondary" android:textSize="13sp" />
+            <TextView android:id="@+id/ajustesSobre" android:layout_width="1dp" android:layout_height="1dp"
+                android:visibility="gone" />
+        </LinearLayout>
+        <View android:layout_width="1dp" android:layout_height="380dp" android:background="#33FFFFFF" />
+        <br.com.saimo.tv.ListaSemFuga android:id="@+id/ajustesLista" android:layout_width="0dp"
+            android:layout_height="match_parent" android:layout_weight="1" android:layout_marginStart="20dp"
+            android:clipToPadding="false" android:paddingBottom="32dp" />
     </LinearLayout>
-
-    <br.com.saimo.tv.ListaSemFuga
-        android:id="@+id/ajustesLista"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:paddingBottom="48dp" />
 </LinearLayout>
