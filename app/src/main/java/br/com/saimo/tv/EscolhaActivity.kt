@@ -338,7 +338,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             setPadding(dp(18), dp(18), dp(18), dp(18))
             background = fundoDoCard()
             setOnFocusChangeListener { v, foco ->
-                if (foco) destacar(nomeDaCapa, serie, aoEscolher)
                 val escala = if (foco) 1.06f else 1f
                 v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
             }
@@ -823,6 +822,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             addView(capa, FrameLayout.LayoutParams(-1, -1))
             setOnFocusChangeListener { v, foco ->
                 val escala = if (foco) 1.06f else 1f
+                if (foco) destacar(nomeDaCapa, serie, aoEscolher)
                 v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
             }
             setOnClickListener { aoEscolher() }
