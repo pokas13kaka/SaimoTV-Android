@@ -1290,18 +1290,14 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val canal = ordered.getOrNull(index) ?: return
         if (isFinishing || isDestroyed) return
         val marcada = if (index == current) sourceIndex else -1
-        Painel.mostrar(this, "Servidores", canal.sources.mapIndexed { i, fonte ->
-            // Nos canais 24h cada fonte é uma temporada: o nome dela ("Temporada 3")
-            // no lugar do número, e embaixo a qualidade. Nunca o servidor.
-            Painel.Item(fonte.nome ?: "Servidor ${i + 1}",
-                fonte.quality?.takeUnless { it.equals("Qualidade não informada", true) },
-                marcado = i == marcada) {
-                if (listPanel.visibility == View.VISIBLE) closeList()
-                retries = 0
-                ordered.getOrNull(index)?.let { FonteDoCanal.guardar(this, it, i) }
-                play(index, i)
-            }
-        }, canto = android.view.Gravity.END)
+        // Nos canais 24h cada fonte é uma temporada e traz o próprio nome.
+        val nomes = canal.sources.mapIndexed { i, fonte -> fonte.nome ?: "Servidor ${i + 1}" }
+        PainelServidores.mostrar(this, nomes, marcada) { i ->
+            if (listPanel.visibility == View.VISIBLE) closeList()
+            retries = 0
+            ordered.getOrNull(index)?.let { FonteDoCanal.guardar(this, it, i) }
+            play(index, i)
+        }
     }
 
     /** MENU com o vídeo na tela: tudo o que se pode fazer com o canal. */

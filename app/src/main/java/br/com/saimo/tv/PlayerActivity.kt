@@ -1552,10 +1552,17 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             val vel = player?.playbackParameters?.speed ?: 1f
             item("Velocidade", R.drawable.ic_speed, if (vel == 1f) "Normal" else "${vel}x") { painelVelocidade() }
         }
-        item(getString(R.string.player_audio_legenda), R.drawable.ic_subtitles) { painelFaixas() }
-        item(getString(R.string.player_qualidade), R.drawable.ic_hd) { painelQualidade() }
-        item(getString(R.string.proporcao_titulo), R.drawable.ic_aspect_ratio) { Proporcao.escolher(this, video) }
-        item("Do início", R.drawable.ic_replay) { player?.seekTo(0); mostrarControles() }
+        val idiomaAtual = player?.currentTracks?.groups
+            ?.firstOrNull { it.type == androidx.media3.common.C.TRACK_TYPE_AUDIO && it.isSelected }
+            ?.getTrackFormat(0)?.language?.takeUnless { it == "und" }
+            ?.let { java.util.Locale.forLanguageTag(it).getDisplayLanguage(java.util.Locale.getDefault()) }
+            ?.replaceFirstChar { it.uppercase() }
+        val limite = player?.trackSelectionParameters?.maxVideoHeight ?: Int.MAX_VALUE
+        item("Áudio e legenda", R.drawable.ic_volume_config, idiomaAtual) { painelFaixas() }
+        item(getString(R.string.player_qualidade), R.drawable.ic_movie,
+            if (limite == Int.MAX_VALUE) getString(R.string.player_qualidade_auto) else Faixas.rotuloAltura(limite)) { painelQualidade() }
+        item("Tamanho da tela", R.drawable.ic_aspect_ratio, Proporcao.rotulo(this)) { Proporcao.escolher(this, video) }
+        item("Do início", R.drawable.ic_history) { player?.seekTo(0); mostrarControles() }
         if (opcoes.size > 1) item("Servidor", R.drawable.ic_swap, rotuloFonte(fonte)) { painelFonte() }
         val fontes = ep?.fontes ?: r?.filme?.fontes ?: emptyMap()
         val extrasAddon = ep?.opcoesExtras ?: r?.opcoesAddon.orEmpty()
@@ -1582,7 +1589,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             p?.pause()
         }
         if (Janelinha.disponivel(this)) item(getString(R.string.player_janelinha), R.drawable.ic_pip) { entrarNaJanelinha() }
-        Painel.mostrar(this, "Configurações", itens, canto = android.view.Gravity.START)
+        PainelConfiguracoes.mostrar(this, itens)
     }
 
     private fun botao(texto: String, marca: String, icone: Int, acao: () -> Unit) {
