@@ -300,6 +300,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     private fun focarPrimeiro() {
         if (catalogoAberto) { painelCatalogo?.post { painelCatalogo?.requestFocus(View.FOCUS_DOWN) }; return }
+        alternarModo(false)
         if (vazioVisivel()) focarBotaoDoVazio()
         else cardTv.post { cardTv.requestFocus() }
     }
@@ -373,6 +374,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val canais = MinhasListas.somar(Remote.channels, false)
         if (tv) {
             lifecycleScope.launch(semDerrubar) { mostrarFilmes() }
+            lifecycleScope.launch(semDerrubar) { mostrarAoVivo() }
         } else {
             canaisTv.text = if (canais.isEmpty()) "" else "${canais.size} canais"
             val favoritos = canais.count { Favorites.contains(it.name) } + VodFavoritos.lista(this).size
@@ -421,7 +423,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     progress = ((cartao.progresso ?: 0f) * 1000).toInt()
                     progressTintList = ColorStateList.valueOf(0xFFB51225.toInt())
                 }, FrameLayout.LayoutParams(-1, dp(4), Gravity.BOTTOM))
-                linha.addView(capa, LinearLayout.LayoutParams(dp(118), dp(172)).apply { marginEnd = dp(10) })
+                linha.addView(capa, LinearLayout.LayoutParams(larguraDaCapa(), alturaDaCapa()).apply { marginEnd = dp(10) })
             }
         } else for (cartao in cartoes) {
             val item = LinearLayout(this).apply {
@@ -603,11 +605,17 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         (conteudo.layoutParams as FrameLayout.LayoutParams).topMargin = altura
         cardTv = findViewById(R.id.homeAssistir)
         cardTv.setOnClickListener { acaoDoHeroi?.invoke() }
+        for (id in listOf(R.id.homeNome, R.id.homeInfo, R.id.homeSinopse, R.id.homeElenco))
+            findViewById<TextView>(id).setShadowLayer(6f, 0f, 1f, Color.BLACK)
         // Andar para os lados recolhe o menu. Ele fica recolhido ao subir ou
         // descer e só abre quando o foco volta para ele.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { antigo, novo ->
             if (antigo == null || novo == null || antigo === novo) return@addOnGlobalFocusChangeListener
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
+            if (dentro(novo, conteudo) && !modoLista) {
+                alternarModo(true)
+                novo.post { novo.requestRectangleOnScreen(android.graphics.Rect(0, 0, novo.width, novo.height)) }
+            } else if (dentro(novo, findViewById(R.id.homeHeroi))) alternarModo(false)
             val faixa = novo.parent as? View
             // Aberto só enquanto o controle está no menu.
             recolherMenu(faixa?.id != R.id.menuGlobalAbas)
@@ -642,23 +650,61 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     private lateinit var fundoDoTitulo: FrameLayout
     private lateinit var imagemDeFundo: ImageView
+    private lateinit var arte: FrameLayout
+    private lateinit var sombraDoTexto: View
+    private var modoLista = false
 
-    /** A imagem do título em foco, atrás de tudo (inclusive do menu), com degradês para ler o texto. */
+    /** A imagem do título em foco, atrás de tudo, inclusive do menu. */
     private fun montarFundo() {
         (findViewById<View>(R.id.inicioConteudo).parent as View).background = null
         imagemDeFundo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        fun sombra(lado: GradientDrawable.Orientation, vararg cores: Int) = View(this).apply {
-            background = GradientDrawable(lado, cores)
+        sombraDoTexto = View(this)
+        arte = FrameLayout(this).apply {
+            addView(imagemDeFundo, FrameLayout.LayoutParams(-1, -1))
+            addView(sombraDoTexto, FrameLayout.LayoutParams(-1, -1))
+            addView(View(this@EscolhaActivity).apply {
+                background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP,
+                    intArrayOf(0xFF000000.toInt(), 0x99000000.toInt(), 0x00000000))
+            }, FrameLayout.LayoutParams(-1, -1))
         }
         fundoDoTitulo = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
-            addView(imagemDeFundo, FrameLayout.LayoutParams(-1, -1))
-            addView(sombra(GradientDrawable.Orientation.LEFT_RIGHT,
-                0xE6000000.toInt(), 0x99000000.toInt(), 0x00000000), FrameLayout.LayoutParams(-1, -1))
-            addView(sombra(GradientDrawable.Orientation.BOTTOM_TOP,
-                0xFF000000.toInt(), 0xD9000000.toInt(), 0x00000000), FrameLayout.LayoutParams(-1, -1))
+            addView(arte, FrameLayout.LayoutParams(-1, -1, Gravity.TOP or Gravity.END))
         }
         findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundoDoTitulo, 0, FrameLayout.LayoutParams(-1, -1))
+        pintarSombra()
+    }
+
+    /** No alto a arte aparece atrás do menu; nas fileiras ela se apaga no preto. */
+    private fun pintarSombra() {
+        sombraDoTexto.background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            if (modoLista) intArrayOf(0xFF000000.toInt(), 0x66000000, 0x00000000)
+            else intArrayOf(0x66000000, 0x80000000.toInt(), 0x00000000))
+    }
+
+    private fun alternarModo(lista: Boolean) {
+        if (!tv || modoLista == lista) return
+        modoLista = lista
+        val tela = resources.displayMetrics
+        arte.layoutParams = FrameLayout.LayoutParams(
+            if (lista) (tela.widthPixels * 0.66f).toInt() else -1,
+            if (lista) (tela.heightPixels * 0.66f).toInt() else -1, Gravity.TOP or Gravity.END)
+        pintarSombra()
+        val altura = (tela.heightPixels * if (lista) 0.50f else 0.60f).toInt()
+        findViewById<View>(R.id.homeHeroi).apply { layoutParams = layoutParams.apply { height = altura } }
+        conteudo.layoutParams = (conteudo.layoutParams as FrameLayout.LayoutParams).apply { topMargin = altura }
+        val visivel = if (lista) View.GONE else View.VISIBLE
+        for (id in listOf(R.id.homeAssistir, R.id.homeAltaRolagem, R.id.homeElenco))
+            findViewById<View>(id).visibility = visivel
+    }
+
+    private fun dentro(v: View, pai: View): Boolean {
+        var atual: Any? = v
+        while (atual is View) {
+            if (atual === pai) return true
+            atual = atual.parent
+        }
+        return false
     }
 
     /** Troca o nome grande, os dados e o fundo pelo título em que o controle está. */
@@ -832,22 +878,111 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         return cartao
     }
 
+    private fun alturaDaCapa() = (resources.displayMetrics.heightPixels * 0.38f).toInt()
+    private fun larguraDaCapa() = (alturaDaCapa() * 0.68f).toInt()
+
+    private var aoVivoMostrado = emptyList<String>()
+
+    private class NoAr(val canal: String, val programa: Programme, val imagem: String?, val genero: String)
+
+    /** "O melhor da noite": até 10 filmes no ar agora, alternando os gêneros. */
+    private suspend fun mostrarAoVivo() {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            if (Remote.channels.isEmpty()) Remote.loadCached(this@EscolhaActivity)
+        }
+        Epg.carregarCache(applicationContext)
+        montarAoVivo()
+        Epg.load(applicationContext) { runOnUiThread { lifecycleScope.launch(semDerrubar) { montarAoVivo() } } }
+    }
+
+    private suspend fun montarAoVivo() {
+        val deFilmes = Regex("telecine|hbo|cinemax|megapix|tnt|space|amc|cinecanal|paramount|universal|warner|sony|studio universal|filme|cine")
+        val candidatos = MinhasListas.somar(Remote.channels, false).mapNotNull { canal ->
+            val atual = Epg.nowNext(canal.name)?.first ?: return@mapNotNull null
+            val tipo = atual.category.lowercase()
+            val ehFilme = tipo.contains("film") || tipo.contains("movie") ||
+                (deFilmes.containsMatchIn((canal.name + " " + canal.categoria.orEmpty()).lowercase()) &&
+                    atual.stop - atual.start >= 70 * 60_000L && atual.episode == null)
+            if (ehFilme) canal.name to atual else null
+        }.distinctBy { it.second.title }.take(30)
+        val comFicha = candidatos.map { (canal, programa) ->
+            val ficha = Detalhes.de(programa.title, false)
+            NoAr(canal, programa, ficha?.fundo ?: programa.poster, ficha?.generos?.firstOrNull() ?: programa.category)
+        }
+        // Um de cada gênero por vez, para misturar terror, infantil, drama etc.
+        val escolhidos = comFicha.groupBy { it.genero }.values
+            .flatMap { grupo -> grupo.mapIndexed { i, n -> i to n } }
+            .sortedBy { it.first }.map { it.second }.take(10)
+        val chaves = escolhidos.map { it.canal + it.programa.title }
+        if (chaves == aoVivoMostrado) return
+        aoVivoMostrado = chaves
+        findViewById<View>(R.id.homeNoiteGrupo).visibility = if (escolhidos.isEmpty()) View.GONE else View.VISIBLE
+        val linha = findViewById<LinearLayout>(R.id.homeNoite)
+        val tinhaFoco = linha.hasFocus()
+        linha.removeAllViews()
+        val altura = (resources.displayMetrics.heightPixels * 0.28f).toInt()
+        for (n in escolhidos) linha.addView(cartaoAoVivo(n),
+            LinearLayout.LayoutParams((altura * 1.75f).toInt(), altura).apply { marginEnd = dp(10) })
+        if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
+    }
+
+    private fun cartaoAoVivo(n: NoAr) = FrameLayout(this).apply {
+        setBackgroundResource(R.drawable.home_capa_fundo)
+        clipToOutline = true
+        foreground = getDrawable(R.drawable.home_capa_foco)
+        isFocusable = true
+        isClickable = true
+        contentDescription = n.programa.title + ", " + n.canal
+        val foto = ImageView(this@EscolhaActivity).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        n.imagem?.let { foto.load(it) }
+        addView(foto, FrameLayout.LayoutParams(-1, -1))
+        addView(texto(n.programa.title + "\n" + n.canal, 11f).apply {
+            maxLines = 2
+            setPadding(dp(8), dp(12), dp(8), dp(5))
+            background = GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, intArrayOf(0xEE000000.toInt(), 0))
+        }, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
+        addView(texto("● AO VIVO", 10f).apply {
+            setPadding(dp(6), dp(2), dp(6), dp(2))
+            setBackgroundColor(0xFFB51225.toInt())
+        }, FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.START).apply { leftMargin = dp(6); topMargin = dp(6) })
+        val assistir = { sintonizarCanal(n.canal, null) }
+        setOnClickListener { assistir() }
+        setOnFocusChangeListener { _, foco -> if (foco) destacar(n.programa.title, false, assistir) }
+    }
+
     private suspend fun mostrarFilmes() {
         val filas = Destaques.filas(this)
         val todos = filas.flatMap { it.itens }.distinctBy { it.tipo + it.titulo }
-        val filmes = todos.filter { it.tipo == 'f' }.take(20)
-        val series = todos.filter { it.tipo == 's' }.take(20)
-        val animes = todos.filter { it.tipo == 'a' }.take(20)
-        val chaves = (filmes + series + animes).map { it.titulo + it.capa }
+        val filmes = todos.filter { it.tipo == 'f' }.take(10)
+        val series = todos.filter { it.tipo == 's' }.take(10)
+        val chaves = todos.map { it.titulo + it.capa }
         // Só refaz quando a lista muda, para o foco não pular ao voltar.
         if (chaves == filmesMostrados) return
         filmesMostrados = chaves
-        // Em alta: os primeiros de cada tipo, alternando filme e série.
+        // Em alta ao lado do nome, alternando filme e série.
         val alta = (0 until 6).flatMap { listOfNotNull(filmes.getOrNull(it), series.getOrNull(it)) }
         preencherAlta(alta)
-        preencherFaixa(R.id.homeFilmesGrupo, R.id.homeFilmes, filmes)
         preencherFaixa(R.id.homeSeriesGrupo, R.id.homeSeries, series)
-        preencherFaixa(R.id.homeAnimesGrupo, R.id.homeAnimes, animes)
+        preencherFaixa(R.id.homeFilmesGrupo, R.id.homeFilmes, filmes)
+        // As demais fileiras da fonte (lançamentos, animes, doramas...), sem repetir os Top 10.
+        val outras = findViewById<LinearLayout>(R.id.homeOutras)
+        outras.removeAllViews()
+        val usados = (filmes + series).map { it.tipo + it.titulo }.toSet()
+        for (fila in filas) {
+            val itens = fila.itens.filter { it.tipo + it.titulo !in usados }.take(20)
+            if (itens.size < 3) continue
+            outras.addView(texto(fila.titulo, 16f).apply { gravity = Gravity.START },
+                LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
+            val linha = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            for (item in itens) linha.addView(cartaoDeCapa(item.titulo, item.titulo, item.capa, item.serie) { abrirFicha(item) },
+                LinearLayout.LayoutParams(larguraDaCapa(), alturaDaCapa()).apply { marginEnd = dp(10) })
+            outras.addView(android.widget.HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                addView(linha)
+            })
+        }
         alta.firstOrNull()?.let { primeiro -> destacar(primeiro.titulo, primeiro.serie) { abrirFicha(primeiro) } }
     }
 
@@ -860,7 +995,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             val cartao = cartaoDeCapa(item.titulo, item.titulo, item.capa, item.serie) {
                 abrirFicha(item)
             }
-            linha.addView(cartao, LinearLayout.LayoutParams(dp(118), dp(172)).apply { marginEnd = dp(10) })
+            linha.addView(cartao, LinearLayout.LayoutParams(larguraDaCapa(), alturaDaCapa()).apply { marginEnd = dp(10) })
         }
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
     }
@@ -870,6 +1005,19 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Durante a abertura qualquer tecla pula, e nenhuma chega às fileiras.
         if (abertura?.tecla(event) == true) return true
+        // Subir da primeira fileira volta para o destaque grande.
+        if (tv && modoLista && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
+            val atual = currentFocus
+            if (atual != null && dentro(atual, conteudo)) {
+                val acima = atual.focusSearch(View.FOCUS_UP)
+                if (acima == null || !dentro(acima, conteudo)) {
+                    alternarModo(false)
+                    conteudo.scrollTo(0, 0)
+                    cardTv.post { cardTv.requestFocus() }
+                    return true
+                }
+            }
+        }
         return super.dispatchKeyEvent(event)
     }
 
