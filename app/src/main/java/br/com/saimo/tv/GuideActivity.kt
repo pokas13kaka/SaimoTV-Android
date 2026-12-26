@@ -99,6 +99,8 @@ class GuideActivity : TelaComMenu() {
             return
         }
         setContentView(R.layout.activity_guide)
+        // Tela limpa: sem o menu do topo (VOLTAR retorna ao canal).
+        barraMenu?.visibility = View.GONE
 
         channelList = findViewById(R.id.guideChannels)
         programmeList = findViewById(R.id.guideProgrammes)
@@ -378,7 +380,7 @@ private class ChannelStripAdapter(
     }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_channel, parent, false))
+        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_guide_channel, parent, false))
 
     /** Só o programa no ar de cada linha, quando o guia chega de volta. */
     fun refresh() = notifyItemRangeChanged(0, items.size, SO_O_PROGRAMA)
@@ -389,28 +391,21 @@ private class ChannelStripAdapter(
     }
 
     private fun mostrarNoAr(holder: Holder, channel: Channel) {
-        val now = System.currentTimeMillis()
-        val onAir = Epg.nowNext(channel.name, now)?.first
-        if (onAir == null) {
-            holder.programme.visibility = View.GONE
-            holder.progress.visibility = View.GONE
-        } else {
-            holder.programme.visibility = View.VISIBLE
-            holder.programme.text = onAir.title
-            holder.progress.visibility = View.VISIBLE
-            holder.progress.progress = (onAir.progress(now) * 1000).toInt()
-        }
+        val onAir = Epg.nowNext(channel.name, System.currentTimeMillis())?.first
+        holder.name.text = onAir?.title ?: channel.name
+        holder.programme.text = onAir?.let {
+            SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(it.start))
+        } ?: channel.name
+        holder.programme.visibility = View.VISIBLE
+        holder.progress.visibility = View.GONE
     }
 
     override fun onBindViewHolder(holder: Holder, position: Int) {
         val channel = items[position]
         holder.number.text = numeros[channel.name]?.toString().orEmpty()
-        holder.name.text = channel.name
         holder.star.visibility =
             if (Favorites.contains(channel.name)) View.VISIBLE else View.GONE
-        val rotulo = Categorias.rotulo(items, position)
-        holder.secao.text = rotulo.orEmpty()
-        holder.secao.visibility = if (rotulo == null) View.GONE else View.VISIBLE
+        holder.secao.visibility = View.GONE
 
         mostrarNoAr(holder, channel)
 
