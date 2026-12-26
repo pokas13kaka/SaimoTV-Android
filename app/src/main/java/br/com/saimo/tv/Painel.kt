@@ -59,6 +59,8 @@ object Painel {
         itens: List<Item>,
         subtitulo: String? = null,
         aoFechar: (() -> Unit)? = null,
+        /// Gravity.START ou END: cartão pequeno nesse canto de baixo, sem encolher o vídeo.
+        canto: Int? = null,
     ): Dialog? {
         if (activity.isFinishing || activity.isDestroyed || itens.isEmpty()) return null
         val dialogo = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar)
@@ -118,7 +120,23 @@ object Painel {
             aoFechar?.invoke()
             (activity as? Ouvinte)?.painelFechou()
         }
-        (activity as? Ouvinte)?.painelAbriu((LARGURA_COM_VIDEO_DP * activity.resources.displayMetrics.density).toInt())
+        if (canto == null) (activity as? Ouvinte)?.painelAbriu((LARGURA_COM_VIDEO_DP * activity.resources.displayMetrics.density).toInt())
+        if (canto != null && !folha && !Vr.ativo) {
+            val d = activity.resources.displayMetrics.density
+            fun px(v: Int) = (v * d).toInt()
+            vista.setBackgroundResource(R.drawable.bg_modal)
+            vista.setPadding(px(14), px(12), px(14), px(12))
+            vista.findViewById<TextView>(R.id.painelTitulo).textSize = 18f
+            vista.findViewById<View>(R.id.painelDica)?.visibility = View.GONE
+            val altura = minOf(px(70 + 58 * itens.size), (activity.resources.displayMetrics.heightPixels * 0.72f).toInt())
+            dialogo.window?.apply {
+                setLayout(px(320), altura)
+                setGravity(Gravity.BOTTOM or canto)
+                attributes = attributes.apply { x = px(32); y = px(90) }
+                clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            }
+            vista.layoutParams = vista.layoutParams.apply { width = px(320); height = altura }
+        }
         dialogo.show()
         Vr.telaCheia(dialogo.window)
         // O foco começa no que já está marcado: abrir a lista de fontes com o

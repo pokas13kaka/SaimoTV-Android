@@ -1507,85 +1507,104 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
     private fun montarBotoes() {
         botoes.removeAllViews()
         val r = resolvido
+        val atual = ep
         // Nos óculos o BACK do controle não existe: sair do filme é um botão.
         if (Vr.ativo) botao(getString(R.string.vr_voltar), "voltar", R.drawable.ic_arrow_back) {
             onBackPressedDispatcher.onBackPressed()
         }
-        botao(if (player?.isPlaying == true) getString(R.string.player_pausar)
-              else getString(R.string.player_tocar), "pausa",
-              if (player?.isPlaying == true) R.drawable.ic_pause else R.drawable.ic_play) { alternarPausa() }
-        if (Vr.ativo) {
+        botao("Configurações", "config", R.drawable.ic_settings) { painelConfiguracoes() }
+        espaco()
+        if (r != null && atual != null) {
+            botao("Episódio anterior", "ant", R.drawable.ic_skip_previous) {
+                val i = r.episodios.indexOf(atual)
+                if (i > 0) trocarEpisodio(r.episodios[i - 1]) else player?.seekTo(0)
+            }
+        } else {
             botao(getString(R.string.vr_voltar_10), "menos10", R.drawable.ic_replay_10) { acumularPulo(-1, 0) }
+        }
+        val tocando = player?.isPlaying == true
+        botao(getString(if (tocando) R.string.player_pausar else R.string.player_tocar), "pausa",
+            if (tocando) R.drawable.ic_pause else R.drawable.ic_play) { alternarPausa() }
+        if (r != null && atual != null) {
+            if (r.seguinte(atual) != null) botao(getString(R.string.player_proximo_ep), "prox", R.drawable.ic_skip_next) { irParaProximo(false) }
+        } else {
             botao(getString(R.string.vr_avancar_10), "mais10", R.drawable.ic_forward_10) { acumularPulo(1, 0) }
         }
-        val atual = ep
-        if (r != null && atual != null) {
-            botao(getString(R.string.player_episodios), "eps", R.drawable.ic_episodes) { painelEpisodios() }
-            if (r.seguinte(atual) != null) botao(getString(R.string.player_proximo_ep), "prox", R.drawable.ic_skip_next) { irParaProximo(false) }
-        }
-        val fontes = ep?.fontes ?: r?.filme?.fontes ?: emptyMap()
-        val extrasAddon = ep?.opcoesExtras ?: r?.opcoesAddon.orEmpty()
-        val versoes = (fontes.keys + extrasAddon.map { it.versao }).toSet()
-        if (versoes.size > 1) {
-            botao(Titulos.rotulo(versao), "versao", R.drawable.ic_translate) { painelVersao() }
-        }
-        if (opcoes.size > 1) {
-            botao(rotuloFonte(fonte), "fonte", R.drawable.ic_swap) { painelFonte() }
+        espaco()
+        // Filme não tem episódios: o ícone só aparece em série.
+        if (r != null && atual != null) botao(getString(R.string.player_episodios), "eps", R.drawable.ic_episodes) { painelEpisodios() }
+        // Descendo da linha do tempo, o foco cai no tocar/pausar.
+        botoes.findViewWithTag<View>("pausa")?.let { linha.nextFocusDownId = it.id }
+    }
+
+    private fun espaco() {
+        botoes.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
+    }
+
+    /** Tudo o que não é tocar, pular ou episódios fica atrás da engrenagem. */
+    private fun painelConfiguracoes() {
+        val r = resolvido
+        val itens = mutableListOf<Painel.Item>()
+        fun item(texto: String, icone: Int, detalhe: String? = null, acao: () -> Unit) {
+            itens.add(Painel.Item(texto, detalhe, icone = icone, acao = acao))
         }
         if (player?.isCurrentMediaItemLive != true) {
             val vel = player?.playbackParameters?.speed ?: 1f
-            botao(if (vel == 1f) "Velocidade" else "${vel}x", "velocidade", R.drawable.ic_speed) { painelVelocidade() }
+            item("Velocidade", R.drawable.ic_speed, if (vel == 1f) "Normal" else "${vel}x") { painelVelocidade() }
+        }
+        item(getString(R.string.player_audio_legenda), R.drawable.ic_subtitles) { painelFaixas() }
+        item(getString(R.string.player_qualidade), R.drawable.ic_hd) { painelQualidade() }
+        item(getString(R.string.proporcao_titulo), R.drawable.ic_aspect_ratio) { Proporcao.escolher(this, video) }
+        item("Do início", R.drawable.ic_replay) { player?.seekTo(0); mostrarControles() }
+        if (opcoes.size > 1) item("Servidor", R.drawable.ic_swap, rotuloFonte(fonte)) { painelFonte() }
+        val fontes = ep?.fontes ?: r?.filme?.fontes ?: emptyMap()
+        val extrasAddon = ep?.opcoesExtras ?: r?.opcoesAddon.orEmpty()
+        if ((fontes.keys + extrasAddon.map { it.versao }).toSet().size > 1) {
+            item(getString(R.string.player_versao), R.drawable.ic_translate, Titulos.rotulo(versao)) { painelVersao() }
         }
         if (r != null && !r.reservado) {
             val chave = r.chave(ep)
             val visto = Progresso.visto(this, chave)
-            botao(if (visto) "Desmarcar visto" else "Marcar como visto", "visto", R.drawable.ic_check) {
+            item(if (visto) "Desmarcar visto" else "Marcar como visto", R.drawable.ic_check) {
                 Progresso.marcarVisto(this, chave, !visto)
-                montarBotoes()
             }
         }
-        botao(getString(R.string.player_audio_legenda), "faixas", R.drawable.ic_subtitles) { painelFaixas() }
+        item(getString(R.string.brilho_titulo), R.drawable.ic_brightness) { Brilho.escolher(this) }
         // Chromecast (só no app de celular): manda o filme do ponto em que está.
-        if (Transmitir.disponivel) botao(getString(R.string.player_transmitir), "transmitir", R.drawable.ic_cast) {
-            val url = urlTocando ?: return@botao
+        if (Transmitir.disponivel) item(getString(R.string.player_transmitir), R.drawable.ic_cast) {
+            val url = urlTocando ?: return@item
             if (url.startsWith("file:") || url.startsWith("content:")) {
-                Toast.makeText(this, R.string.player_transmitir_local, Toast.LENGTH_LONG).show(); return@botao
+                Toast.makeText(this, R.string.player_transmitir_local, Toast.LENGTH_LONG).show(); return@item
             }
             val p = player
             Transmitir.acao?.invoke(this, Transmitir.Pedido(url, titulo.text.toString(), subtitulo.text?.toString(),
                 posicaoMs = p?.currentPosition ?: 0))
             p?.pause()
         }
-        if (Janelinha.disponivel(this)) botao(getString(R.string.player_janelinha), "janelinha", R.drawable.ic_pip) { entrarNaJanelinha() }
-        botao(getString(R.string.player_qualidade), "qualidade", R.drawable.ic_hd) { painelQualidade() }
-        botao(getString(R.string.proporcao_titulo), "proporcao", R.drawable.ic_aspect_ratio) { Proporcao.escolher(this, video) }
-        botao(getString(R.string.brilho_titulo), "brilho", R.drawable.ic_brightness) { Brilho.escolher(this) }
-        botao(getString(R.string.player_recomecar), "inicio", R.drawable.ic_replay) { player?.seekTo(0); mostrarControles() }
+        if (Janelinha.disponivel(this)) item(getString(R.string.player_janelinha), R.drawable.ic_pip) { entrarNaJanelinha() }
+        Painel.mostrar(this, "Configurações", itens, canto = android.view.Gravity.START)
     }
 
     private fun botao(texto: String, marca: String, icone: Int, acao: () -> Unit) {
-        botoes.addView(TextView(this).apply {
-            text = texto
+        botoes.addView(android.widget.ImageView(this).apply {
+            id = View.generateViewId()
             tag = marca
-            textSize = 18f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            setTextColor(androidx.core.content.ContextCompat.getColorStateList(context, R.color.texto_botao_ficha))
+            contentDescription = texto
             setBackgroundResource(R.drawable.botao_player)
-            maxLines = 1
+            imageTintList = androidx.core.content.ContextCompat.getColorStateList(context, R.color.texto_botao_ficha)
             isFocusable = true
-            setPadding(dp(22), dp(10), dp(22), dp(10))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             setOnClickListener { acao(); adiarEsconder() }
-            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(12) }
-            BotoesDoTema.texto(this, icone, principal = marca == "pausa")
+            layoutParams = LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(10) }
+            BotoesDoTema.imagem(this, icone, aoVivo = false, principal = marca == "pausa")
         })
     }
 
     private fun atualizarBotaoPausa() {
-        (botoes.findViewWithTag<TextView>("pausa"))?.let { b ->
+        botoes.findViewWithTag<android.widget.ImageView>("pausa")?.let { b ->
             val tocando = player?.playWhenReady == true
-            b.text = getString(if (tocando) R.string.player_pausar else R.string.player_tocar)
-            BotoesDoTema.texto(b, if (tocando) R.drawable.ic_pause else R.drawable.ic_play, principal = true)
+            b.contentDescription = getString(if (tocando) R.string.player_pausar else R.string.player_tocar)
+            BotoesDoTema.imagem(b, if (tocando) R.drawable.ic_pause else R.drawable.ic_play, aoVivo = false, principal = true)
         }
         toques?.sincronizar()
     }
@@ -1697,7 +1716,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                 p.setPlaybackSpeed(v)
                 montarBotoes()
             }
-        })
+        }, canto = android.view.Gravity.START)
     }
 
     private fun painelVersao() {
@@ -1748,7 +1767,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
                 Titulos.rotulo(opcao.versao)
             }
             Painel.Item(tituloPrincipal, detalhe, marcado = i == fonte) { escolherFonteManual(i) }
-        })
+        }, canto = android.view.Gravity.START)
     }
 
     /** "Fonte 2", ou "Fonte 2 · 4K" / "· Full HD" / "· HD" quando a lista diz a resolução. */

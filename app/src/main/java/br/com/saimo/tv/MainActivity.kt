@@ -831,6 +831,15 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val listOpen = listPanel.visibility == View.VISIBLE
         if (listOpen) { paineis?.let { if (setaDosPaineis(it, keyCode)) return true } ?: run { if (setaDoMenuDoTema(keyCode)) return true } }
         if (multiTela && !listOpen) teclaNaMultiTela(keyCode)?.let { return it }
+        // Faixa aberta com OK: esquerda e direita escolhem entre a engrenagem e
+        // a programação; o OK seguinte aciona (ver onKeyUp).
+        if (!listOpen && faixaComFoco()) when (keyCode) {
+            KeyEvent.KEYCODE_DPAD_LEFT -> { marcarNaFaixa(false); revealBanner(); return true }
+            KeyEvent.KEYCODE_DPAD_RIGHT -> { marcarNaFaixa(true); revealBanner(); return true }
+            KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
+                handler.removeCallbacks(hideBanner); handler.post(hideBanner); botoesDaFaixaAtivos = false; return true
+            }
+        }
         return when (keyCode) {
             // Um toque no OK mostra o que está no ar; segurar três segundos é
             // que abre a lista. O toque é o gesto que se dá o tempo todo, então
@@ -1139,8 +1148,9 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                     // do canal, aqui o da metade ativa); o segundo abre a lista,
                     // que perdeu a seta esquerda para a troca de metade.
                     if (multiTela) { if (faixaNaTela) openList() else revealBanner() }
+                    else if (faixaComFoco() && findViewById<View>(R.id.bannerGuia).isSelected) openGuide()
                     else if (faixaNaTela) escolherFonte(current)
-                    else revealBanner()
+                    else { revealBanner(); botoesDaFaixaAtivos = true; marcarNaFaixa(false) }
                 }
                 okSegurado = false
                 return true
@@ -1150,6 +1160,16 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private var listaAbertaEm = 0L
+
+    private var botoesDaFaixaAtivos = false
+
+    private fun faixaComFoco() =
+        botoesDaFaixaAtivos && !multiTela && banner.visibility == View.VISIBLE && banner.alpha > 0.5f
+
+    private fun marcarNaFaixa(guia: Boolean) {
+        findViewById<View>(R.id.bannerServidores).isSelected = !guia
+        findViewById<View>(R.id.bannerGuia).isSelected = guia
+    }
 
     private var typed = StringBuilder()
     private val commitTyped = Runnable {
@@ -1263,10 +1283,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val canal = ordered.getOrNull(index) ?: return
         if (isFinishing || isDestroyed) return
         val marcada = if (index == current) sourceIndex else -1
-        Painel.mostrar(this, getString(R.string.fontes_titulo, canal.name), canal.sources.mapIndexed { i, fonte ->
+        Painel.mostrar(this, "Servidores", canal.sources.mapIndexed { i, fonte ->
             // Nos canais 24h cada fonte é uma temporada: o nome dela ("Temporada 3")
             // no lugar do número, e embaixo a qualidade. Nunca o servidor.
-            Painel.Item(fonte.nome ?: getString(R.string.fontes_item_amigavel, i + 1),
+            Painel.Item(fonte.nome ?: "Servidor ${i + 1}",
                 fonte.quality?.takeUnless { it.equals("Qualidade não informada", true) },
                 marcado = i == marcada) {
                 if (listPanel.visibility == View.VISIBLE) closeList()
@@ -1274,7 +1294,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                 ordered.getOrNull(index)?.let { FonteDoCanal.guardar(this, it, i) }
                 play(index, i)
             }
-        }, getString(R.string.fontes_dica))
+        }, canto = android.view.Gravity.END)
     }
 
     /** MENU com o vídeo na tela: tudo o que se pode fazer com o canal. */
@@ -2165,6 +2185,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val now = System.currentTimeMillis()
         val pair = Epg.nowNext(channel.name, now)
         val onAir = pair?.first
+        val seguinte = pair?.second
+        findViewById<TextView>(R.id.bannerProximo).text = seguinte?.title.orEmpty()
+        findViewById<TextView>(R.id.bannerProximoHora).text =
+            seguinte?.let { "${clock.format(Date(it.start))} – ${clock.format(Date(it.stop))}" }.orEmpty()
         if (onAir == null) {
             bannerProgramme.visibility = View.GONE
             bannerProgress.visibility = View.GONE
@@ -2179,8 +2203,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val remaining = ((onAir.stop - now) / 60_000L).coerceAtLeast(0)
         val times = getString(
             R.string.times, clock.format(Date(onAir.start)), clock.format(Date(onAir.stop)), remaining)
-        bannerTimes.text = pair.second?.let { "$times   ·   ${getString(R.string.up_next, it.title)}" }
-            ?: times
+        bannerTimes.text = times
     }
 
     private fun revealBanner() {
@@ -2195,6 +2218,10 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             esconderDica.run()
             posicionarBanner()
         }
+        // Faixa que reaparece sozinha (troca de canal) não prende as setas.
+        if (banner.visibility != View.VISIBLE) { botoesDaFaixaAtivos = false; marcarNaFaixa(false) }
+        findViewById<View>(R.id.bannerServidores).setOnClickListener { escolherFonte(current) }
+        findViewById<View>(R.id.bannerGuia).setOnClickListener { openGuide() }
         updateBanner()
         handler.removeCallbacks(hideBanner)
         if (banner.visibility != View.VISIBLE) {

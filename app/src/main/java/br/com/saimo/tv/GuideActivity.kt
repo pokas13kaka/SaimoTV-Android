@@ -77,7 +77,7 @@ class GuideActivity : TelaComMenu() {
             clockLabel.text = clock.format(Date())
             // O guia pode continuar chegando com a tela aberta; se a grade do
             // canal focado mudou de tamanho, é dado novo e vale remontar.
-            val schedule = channels.getOrNull(focused)?.let { Epg.schedule(it.name) }
+            val schedule = channels.getOrNull(focused)?.let { depois(it.name) }
             if (schedule != null && schedule.size != shown) show(focused)
             else if (Epg.tick() && !programmeList.isComputingLayout) programmes.refresh()
             info.text = textoDeInfo()
@@ -305,7 +305,7 @@ class GuideActivity : TelaComMenu() {
             return
         }
         val channel = channels.getOrNull(index) ?: return
-        val schedule = Epg.schedule(channel.name)
+        val schedule = depois(channel.name)
         shown = schedule.size
         programmes.submit(schedule)
         // Grade vazia não recebe foco: a seta para a direita levava o foco a
@@ -313,13 +313,15 @@ class GuideActivity : TelaComMenu() {
         programmeList.isFocusable = schedule.isNotEmpty()
         programmeList.descendantFocusability =
             if (schedule.isEmpty()) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
-        // Abre no que está no ar, não às seis da manhã de ontem.
-        val now = System.currentTimeMillis()
-        val onAir = schedule.indexOfFirst { it.isOnAir(now) }.takeIf { it >= 0 } ?: 0
         programmeList.post {
-            (programmeList.layoutManager as LinearLayoutManager)
-                .scrollToPositionWithOffset(onAir, 0)
+            (programmeList.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
         }
+    }
+
+    /** A coluna da direita é o que vem depois; o que está no ar fica na esquerda. */
+    private fun depois(canal: String): List<Programme> {
+        val agora = System.currentTimeMillis()
+        return Epg.schedule(canal).filter { it.start > agora }
     }
 
     override fun onStop() {
