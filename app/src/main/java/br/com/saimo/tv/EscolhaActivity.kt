@@ -538,7 +538,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             }
             item(Aba.APOIE, planos, R.drawable.ic_sacola) { ir(Aba.APOIE) }
         }
-        item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF8E16F5.toInt()) { ir(Aba.PERFIL) }
+        item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
         item(Aba.AJUSTES, "", R.drawable.ic_settings) { ir(Aba.AJUSTES) }
         lista.findViewWithTag<View>(Aba.EVENTOS)?.visibility =
             if (OnDemandFiltro.eventosVisiveis(this)) View.VISIBLE else View.GONE
@@ -617,11 +617,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         // Passa da largura do menu e some aos poucos, sem linha de divisão.
         val doMenu = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
-                0xFF08090F.toInt(), 0xF0171B32.toInt(), 0xB3252B49.toInt(), 0x4D252B49, 0x00252B49))
+                0xFF050505.toInt(), 0xF00F0F0F.toInt(), 0xB3181818.toInt(), 0x4D181818, 0x00181818))
         }
         val fundo = FrameLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF101329.toInt(), 0xFF050507.toInt(), 0xFF050507.toInt()))
+                intArrayOf(0xFF0B0B0B.toInt(), 0xFF050507.toInt(), 0xFF050507.toInt()))
             addView(doMenu, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.4f).toInt(), -1))
         }
         findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundo, 0, FrameLayout.LayoutParams(-1, -1))
@@ -641,8 +641,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             cornerRadius = dp(14).toFloat()
             setStroke(dp(largura), borda.toInt())
         }
-        addState(intArrayOf(android.R.attr.state_focused), forma(0x99414866, 0xFFF5F5FA, 2))
-        addState(intArrayOf(android.R.attr.state_selected), forma(0x66414866, 0x66F5F5FA, 1))
+        addState(intArrayOf(android.R.attr.state_focused), forma(0x99282828, 0xFFF5F5FA, 2))
+        addState(intArrayOf(android.R.attr.state_selected), forma(0x66282828, 0x66F5F5FA, 1))
         addState(intArrayOf(), GradientDrawable())
     }
 
@@ -661,13 +661,16 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val canais = MinhasListas.somar(Remote.channels, false)
         val ultimo = canais.firstOrNull { it.name == Preferencias.ultimoCanal }
         if (Kids.ativo()) return listOf(ultimo)
-        // Só os cinco principais, na ordem de PRINCIPAIS.
-        val esportes = canais.filter { Categorias.de(it) == "Esportes" }.sortedBy { it.name.lowercase() }
-        val cinco = PRINCIPAIS.mapNotNull { (chave, _) ->
-            esportes.firstOrNull { simples(it.name) == chave || simples(it.name) == chave + "1" }
-                ?: esportes.firstOrNull { simples(it.name).startsWith(chave) }
-        }
-        return cinco.ifEmpty { listOf(ultimo ?: canais.firstOrNull()) }
+        // Só os canais escolhidos, na ordem de PRINCIPAIS.
+        val ordenados = canais.sortedBy { it.name.lowercase() }
+        val escolhidos = PRINCIPAIS.mapNotNull { (chave, _) ->
+            // Nome sem a qualidade ("HBO FHD" conta como "HBO").
+            fun nome(c: Channel) = simples(c.name).removeSuffix("fhd").removeSuffix("hd").removeSuffix("sd")
+            ordenados.firstOrNull { nome(it) == chave || nome(it) == chave + "1" }
+                // TNT, HBO e afins têm irmãos ("TNT Sports", "HBO 2"): só o nome exato.
+                ?: if (chave in SO_NOME_EXATO) null else ordenados.firstOrNull { nome(it).startsWith(chave) }
+        }.distinctBy { it.name }
+        return escolhidos.ifEmpty { listOf(ultimo ?: canais.firstOrNull()) }
     }
 
     /** "CazéTV" e "Disney+ 1" viram "cazetv" e "disney1". */
@@ -823,7 +826,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         linha.removeAllViews()
         for (item in filmes) {
             val capa = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-            val nome = texto(item.titulo, 12f, 0xFFC3C9E0.toInt()).apply { setPadding(dp(6), 0, dp(6), 0) }
+            val nome = texto(item.titulo, 12f, 0xFFC9C9C9.toInt()).apply { setPadding(dp(6), 0, dp(6), 0) }
             val cartao = FrameLayout(this).apply {
                 setBackgroundResource(R.drawable.home_capa_fundo)
                 clipToOutline = true
@@ -911,12 +914,19 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     companion object {
         private val PRINCIPAIS = listOf(
-            "premiere" to R.drawable.fundo_premiere,
+            "premiereclubes" to R.drawable.fundo_premiere,
             "sportv" to R.drawable.fundo_sportv,
             "espn" to R.drawable.fundo_espn,
             "disney" to R.drawable.fundo_disney,
             "cazetv" to R.drawable.fundo_caze,
+            // Sem arte própria: o cartão mostra o logo do canal.
+            "hbo" to null,
+            "telecinepremium" to null,
+            "cinemax" to null,
+            "megapix" to null,
+            "tnt" to null,
         )
+        private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
         private const val MENU_ABERTO = 0.28f
         private const val MENU_RECOLHIDO = 0.09f
         private val COR_FUNDO = 0xFF17181C.toInt()

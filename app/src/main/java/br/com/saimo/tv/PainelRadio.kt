@@ -79,7 +79,7 @@ class PainelRadio(private val raiz: View, private val estaTocando: () -> Boolean
  * novos por quadro, lixo que o coletor tinha de recolher sem parar.
  */
 class Aurora @JvmOverloads constructor(context: Context, attrs: AttributeSet? = null) : View(context, attrs) {
-    private val cores = intArrayOf(0x804FE3D0.toInt(), 0x807A5CFF.toInt(), 0x66FF5C9E)
+    private val cores = intArrayOf(0x804FE3D0.toInt(), 0x80777777.toInt(), 0x66FF5C9E)
     private val tintas = Array(cores.size) { Paint(Paint.ANTI_ALIAS_FLAG) }
     private val raios = FloatArray(cores.size)
     private val matriz = Matrix()
@@ -126,7 +126,7 @@ class Equalizador @JvmOverloads constructor(context: Context, attrs: AttributeSe
     private val inicio = SystemClock.uptimeMillis()
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
-        tinta.shader = LinearGradient(0f, h.toFloat(), 0f, 0f, 0xFF4FE3D0.toInt(), 0xFF9A7BFF.toInt(), Shader.TileMode.CLAMP)
+        tinta.shader = LinearGradient(0f, h.toFloat(), 0f, 0f, 0xFF4FE3D0.toInt(), 0xFF939393.toInt(), Shader.TileMode.CLAMP)
     }
 
     override fun onDraw(canvas: Canvas) {

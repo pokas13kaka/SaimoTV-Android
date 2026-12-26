@@ -118,7 +118,7 @@ class AcessibilidadeActivity : TelaComMenu() {
                 }
             }
             c.addView(View(this).apply {
-                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF8B5CF6.toInt(), 0xFF4FE3D0.toInt())).apply { cornerRadius = 10 * d }
+                background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0xFF7B7B7B.toInt(), 0xFF4FE3D0.toInt())).apply { cornerRadius = 10 * d }
             }, LinearLayout.LayoutParams((150 * d).toInt(), (90 * d).toInt()))
             c.addView(texto(nome, 18f, 0xFFFFFFFF.toInt()).apply { setPadding(0, (6 * d).toInt(), 0, 0); maxWidth = (150 * d).toInt() })
             c.addView(texto(sub, 14f, 0xB3FFFFFF.toInt()))

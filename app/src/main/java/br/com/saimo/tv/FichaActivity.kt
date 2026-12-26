@@ -93,11 +93,10 @@ class FichaActivity : TelaComMenu() {
     private var resolvido: Titulos.Resolvido? = null
     private var temporadaVista = 0
     private val episodios = EpisodiosAdapter { ep -> tocarEpisodio(ep) }
-    private val parecidos by lazy {
-        CapasAdapter(largura = (resources.displayMetrics.density * 140).toInt()) { achado ->
-            abrir(this, Alvo(achado.titulo, achado.serie, achado.letra, achado.ano))
-        }
-    }
+    private val parecidos = RelacionadosAdapter { abrirAchado(it) }
+    private var listaDeParecidos: List<Detalhes.Trabalho> = emptyList()
+    private var abaVista = R.id.fichaAbaRelacionados
+    private var textoSobre = ""
     private val elenco = ElencoAdapter { pessoa -> AtorActivity.abrir(this, pessoa) }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -109,18 +108,26 @@ class FichaActivity : TelaComMenu() {
         val assistir = findViewById<TextView>(R.id.fichaAssistir)
         assistirBotao = assistir
         favoritar = findViewById(R.id.fichaFavoritar)
-        // O topo ocupa a primeira tela inteira; episódios, elenco e parecidos
-        // aparecem rolando para baixo com o direcional.
-        findViewById<View>(R.id.fichaTopo).minimumHeight =
-            (resources.displayMetrics.heightPixels * 0.66f).toInt()
-        findViewById<View>(R.id.fichaVersao).setOnFocusChangeListener(crescerNoFoco)
+        // Sem o menu do topo: só o ícone que volta ao início.
+        barraMenu?.visibility = View.GONE
+        findViewById<View>(R.id.fichaInicio).setOnClickListener { MenuGlobal.ir(this, Aba.INICIO, Aba.NENHUMA) }
+        for (id in listOf(R.id.fichaAbaElenco, R.id.fichaAbaRelacionados, R.id.fichaAbaEpisodios)) {
+            findViewById<View>(id).apply {
+                setOnClickListener { mostrarAba(id) }
+                setOnFocusChangeListener { _, foco -> if (foco) mostrarAba(id) }
+            }
+        }
+        findViewById<View>(R.id.fichaAbaEpisodios).visibility = if (alvo.serie) View.VISIBLE else View.GONE
+        findViewById<View>(R.id.fichaVerTodos).setOnClickListener { verTodos() }
+        val sobre = findViewById<TextView>(R.id.fichaSobre)
+        Icones.inicio(sobre, R.drawable.ic_info)
+        sobre.setOnClickListener { sinopseInteira(Generos.semAno(alvo.titulo), textoSobre) }
         findViewById<RecyclerView>(R.id.fichaEpisodios).apply {
             layoutManager = LinearLayoutManager(this@FichaActivity, RecyclerView.HORIZONTAL, false)
             adapter = episodios
         }
         findViewById<RecyclerView>(R.id.fichaParecidos).apply {
             layoutManager = LinearLayoutManager(this@FichaActivity, RecyclerView.HORIZONTAL, false)
-            parecidos.alturaDaCapa = (resources.displayMetrics.density * 210).toInt()
             adapter = parecidos
         }
 
@@ -142,6 +149,7 @@ class FichaActivity : TelaComMenu() {
         Icones.inicio(assistir, R.drawable.ic_play)
         assistir.setOnClickListener { assistir() }
         assistir.setOnFocusChangeListener(crescerNoFoco)
+        sobre.setOnFocusChangeListener(crescerNoFoco)
         favoritar.setOnFocusChangeListener(crescerNoFoco)
         // Anime e dorama moram fora do acervo comum e os favoritos guardam a
         // letra; sem letra não há como reabrir, então o botão não aparece.
@@ -160,20 +168,8 @@ class FichaActivity : TelaComMenu() {
             layoutManager = LinearLayoutManager(this@FichaActivity, RecyclerView.HORIZONTAL, false)
             adapter = elenco
             setHasFixedSize(true)
-            // Descer do "Assistir" cai na primeira foto, não onde a busca
-            // espacial do sistema calhar.
-            nextFocusUpId = R.id.fichaAssistir
         }
-        assistir.nextFocusDownId = R.id.fichaElenco
-        favoritar.nextFocusDownId = R.id.fichaElenco
-        // À direita do último botão não há nada: sem isto a busca espacial
-        // descia na diagonal para o meio do elenco.
-        favoritar.nextFocusRightId = R.id.fichaFavoritar
-        assistir.nextFocusLeftId = R.id.fichaAssistir
-        // Descer dos botões cai nos episódios, quando houver; senão no elenco.
-        for (id in listOf(R.id.fichaAssistir, R.id.fichaVersao, R.id.fichaFavoritar)) {
-            findViewById<View>(id).nextFocusDownId = View.NO_ID
-        }
+        mostrarAba(abaVista)
 
         // Depois do primeiro layout: antes disso a rolagem toma o foco para si
         // e a tela abre sem nada focado — um controle que não responde.
@@ -195,17 +191,6 @@ class FichaActivity : TelaComMenu() {
             if (isFinishing || isDestroyed) return@launch
             resolvido = r
             atualizarAssistir()
-            val versoes = ((r.filme?.fontes?.keys ?: emptySet()) +
-                r.opcoesAddon.map { it.versao } +
-                r.episodios.flatMap { it.versoes }).toSet()
-            if (versoes.size > 1) {
-                findViewById<TextView>(R.id.fichaVersao).apply {
-                    visibility = View.VISIBLE
-                    text = getString(R.string.ficha_versao, Titulos.rotulo(Preferencias.versao))
-                    Icones.inicio(this, R.drawable.ic_translate)
-                    setOnClickListener { escolherVersao(versoes) }
-                }
-            }
             if (r.serie) montarTemporadas(r)
             carregarExtras(r)
         }
@@ -219,53 +204,39 @@ class FichaActivity : TelaComMenu() {
         }
         val ep = Titulos.ondeContinuar(this, r) ?: return
         val comecou = Progresso.ultimoEpisodio(this, r.nomeChave) != null
-        assistirBotao.text = getString(if (comecou) R.string.ficha_continuar_ep else R.string.ficha_assistir_ep,
+        assistirBotao.text = getString(if (comecou) R.string.ficha_continuar_ep else R.string.vod_ficha_assistir_filme,
             ep.temporada, ep.numero)
         Icones.inicio(assistirBotao, R.drawable.ic_play)
     }
 
-    private fun escolherVersao(versoes: Set<String>) {
-        Painel.mostrar(this, getString(R.string.player_versao), versoes.sortedBy { if (it == "dub") 0 else 1 }.map { v ->
-            Painel.Item(Titulos.rotulo(v), marcado = v == Preferencias.versao) {
-                Preferencias.versao = v
-                findViewById<TextView>(R.id.fichaVersao).text = getString(R.string.ficha_versao, Titulos.rotulo(v))
-            }
-        })
+    /** Troca o que aparece embaixo: elenco, relacionados ou episódios. */
+    private fun mostrarAba(aba: Int) {
+        abaVista = aba
+        for (id in listOf(R.id.fichaAbaElenco, R.id.fichaAbaRelacionados, R.id.fichaAbaEpisodios))
+            findViewById<View>(id).isSelected = id == aba
+        fun ver(id: Int, sim: Boolean) { findViewById<View>(id).visibility = if (sim) View.VISIBLE else View.GONE }
+        ver(R.id.fichaElenco, aba == R.id.fichaAbaElenco)
+        ver(R.id.fichaParecidosBloco, aba == R.id.fichaAbaRelacionados && listaDeParecidos.isNotEmpty())
+        ver(R.id.fichaEpisodiosBloco, aba == R.id.fichaAbaEpisodios)
     }
 
-    /** A temporada em que a pessoa está (0 = filme, ou episódios ainda não chegaram). */
-    private var temporadaEmFoco = View.NO_ID
+    private fun abrirAchado(a: Vod.Achado) = abrir(this, Alvo(a.titulo, a.serie, a.letra, a.ano))
 
-    /**
-     * Dos botões, para baixo: a sinopse, se ela está cortada (OK abre inteira), e só então
-     * a temporada. Antes, em série, o foco pulava a sinopse e não havia como lê-la toda.
-     */
-    private fun caminhoDoFoco() {
-        val sinopse = findViewById<TextView>(R.id.fichaSinopse)
-        val cortada = sinopse.isFocusable && sinopse.layout?.let { l -> l.lineCount > 0 && l.getEllipsisCount(l.lineCount - 1) > 0 } == true
-        for (b in listOf(R.id.fichaAssistir, R.id.fichaVersao, R.id.fichaFavoritar)) {
-            findViewById<View>(b).nextFocusDownId = if (cortada) R.id.fichaSinopse else temporadaEmFoco
-        }
-        sinopse.nextFocusDownId = temporadaEmFoco
-        sinopse.nextFocusUpId = R.id.fichaAssistir
+    private fun verTodos() {
+        Painel.mostrar(this, getString(R.string.ficha_tambem), listaDeParecidos.map { t ->
+            Painel.Item(t.achado.nomeCompleto) { abrirAchado(t.achado) }
+        })
     }
 
     private fun montarTemporadas(r: Titulos.Resolvido) {
         val temporadas = r.temporadas
         if (temporadas.isEmpty()) return
-        findViewById<View>(R.id.fichaEpisodiosBloco).visibility = View.VISIBLE
         val barra = findViewById<LinearLayout>(R.id.fichaTemporadas)
         barra.removeAllViews()
         val atual = Titulos.ondeContinuar(this, r)?.temporada ?: temporadas.first()
         for (t in temporadas) {
             barra.addView(TextView(this).apply {
                 id = View.generateViewId()
-                if (t == atual) {
-                    // Descer dos botões cai na temporada em que a pessoa está,
-                    // não na que calhar de estar embaixo do botão.
-                    temporadaEmFoco = id
-                    caminhoDoFoco()
-                }
                 nextFocusDownId = R.id.fichaEpisodios
                 text = getString(R.string.vod_temporada, t)
                 tag = t
@@ -316,8 +287,9 @@ class FichaActivity : TelaComMenu() {
         lifecycleScope.launch(semDerrubar) {
             val lista = Detalhes.parecidos(this@FichaActivity, r.tmdbId, r.serie)
             if (lista.isEmpty() || isFinishing) return@launch
-            findViewById<View>(R.id.fichaParecidosBloco).visibility = View.VISIBLE
+            listaDeParecidos = lista
             parecidos.trocar(lista)
+            mostrarAba(abaVista)
         }
     }
 
@@ -366,63 +338,31 @@ class FichaActivity : TelaComMenu() {
         }
         ficha.capa?.let { mostrarCapa(it) }
 
-        findViewById<TextView>(R.id.fichaFrase).apply {
-            text = ficha.frase
-            visibility = if (ficha.frase.isBlank()) View.GONE else View.VISIBLE
-        }
-
+        // Uma linha só: nota | ano | idade | duração | gêneros.
         val selos = findViewById<LinearLayout>(R.id.fichaSelos)
         selos.removeAllViews()
-        if (ficha.nota > 0) selo(selos, "%.1f".format(ficha.nota), 0xFFFFD166.toInt(), R.drawable.ic_star)
+        if (ficha.nota > 0) selo(selos, "%.1f".format(ficha.nota), icone = R.drawable.ic_star)
         if (ficha.ano.isNotBlank()) selo(selos, ficha.ano)
-        ficha.duracao?.let {
-            selo(selos, if (alvo.serie) getString(R.string.vod_ficha_minutos_ep, it)
-                        else duracaoLegivel(it))
-        }
-        ficha.temporadas?.let {
-            selo(selos, resources.getQuantityString(R.plurals.vod_ficha_temporadas_n, it, it))
-        }
         ficha.classificacao?.takeIf { it.isNotBlank() }?.let {
-            selo(selos, it, corDaClassificacao(it))
+            selo(selos, if (it.all { c -> c.isDigit() }) "$it+" else it, caixa = true)
         }
+        val tempo = if (alvo.serie) ficha.temporadas?.let {
+            resources.getQuantityString(R.plurals.vod_ficha_temporadas_n, it, it)
+        } else ficha.duracao?.let { duracaoLegivel(it) }
+        tempo?.let { selo(selos, it) }
+        if (ficha.generos.isNotEmpty()) selo(selos, ficha.generos.take(2).joinToString(" · "))
 
-        findViewById<TextView>(R.id.fichaGeneros).apply {
-            text = ficha.generos.joinToString("  ·  ")
-            visibility = if (ficha.generos.isEmpty()) View.GONE else View.VISIBLE
-        }
-        findViewById<TextView>(R.id.fichaSinopse).apply {
-            text = ficha.sinopse
-            // Sinopse longa fica cortada em 4 linhas: com o foco nela, OK abre o texto inteiro.
-            isFocusable = ficha.sinopse.isNotBlank()
-            isClickable = isFocusable
-            setBackgroundResource(R.drawable.row_focus)
-            val p = (8 * resources.displayMetrics.density).toInt()
-            setPadding(p, p, p, p)
-            setOnClickListener { sinopseInteira(ficha.titulo, ficha.sinopse) }
-            post { caminhoDoFoco() }
-        }
-
-        val creditos = listOfNotNull(
+        findViewById<TextView>(R.id.fichaSinopse).text = ficha.sinopse
+        textoSobre = listOfNotNull(
+            ficha.sinopse.takeIf { it.isNotBlank() },
             ficha.assinatura.takeIf { it.isNotBlank() }?.let {
-                getString(if (alvo.serie) R.string.vod_ficha_criacao else R.string.vod_ficha_direcao) +
-                    ": " + it
+                getString(if (alvo.serie) R.string.vod_ficha_criacao else R.string.vod_ficha_direcao) + ": " + it
             },
-            ficha.roteiro.takeIf { it.isNotBlank() }?.let {
-                getString(R.string.vod_ficha_roteiro) + ": " + it
-            },
-            ficha.produtora.takeIf { it.isNotBlank() }?.let {
-                getString(R.string.vod_ficha_producao) + ": " + it
-            },
-        )
-        findViewById<TextView>(R.id.fichaCreditos).apply {
-            text = creditos.joinToString("   ·   ")
-            visibility = if (creditos.isEmpty()) View.GONE else View.VISIBLE
-        }
+            ficha.roteiro.takeIf { it.isNotBlank() }?.let { getString(R.string.vod_ficha_roteiro) + ": " + it },
+            ficha.produtora.takeIf { it.isNotBlank() }?.let { getString(R.string.vod_ficha_producao) + ": " + it },
+        ).joinToString("\n\n")
 
-        if (ficha.elenco.isNotEmpty()) {
-            findViewById<View>(R.id.fichaElencoTitulo).visibility = View.VISIBLE
-            elenco.trocar(ficha.elenco)
-        }
+        if (ficha.elenco.isNotEmpty()) elenco.trocar(ficha.elenco)
     }
 
     private fun mostrarCapa(endereco: String) {
@@ -440,32 +380,25 @@ class FichaActivity : TelaComMenu() {
         if (minutos < 60) getString(R.string.vod_ficha_minutos, minutos)
         else "${minutos / 60}h ${"%02d".format(minutos % 60)}min"
 
-    /// As cores da classificação indicativa brasileira, as mesmas do celular.
-    private fun corDaClassificacao(nota: String): Int = when (nota.uppercase()) {
-        "L" -> 0xFF10B981.toInt()
-        "10" -> 0xFF3B82F6.toInt()
-        "12" -> 0xFFF59E0B.toInt()
-        "14" -> 0xFFF97316.toInt()
-        "16", "18" -> 0xFFEF4444.toInt()
-        else -> 0xFFA8B4C0.toInt()
-    }
-
-    private fun selo(onde: LinearLayout, texto: String, cor: Int = 0xFFE6E6E6.toInt(), icone: Int = 0) {
-        val dp = { v: Int ->
-            TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v.toFloat(), resources.displayMetrics)
-                .toInt()
-        }
+    private fun selo(onde: LinearLayout, texto: String, icone: Int = 0, caixa: Boolean = false) {
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+        if (onde.childCount > 0) onde.addView(View(this).apply { setBackgroundColor(0x44FFFFFF) },
+            LinearLayout.LayoutParams(dp(1), dp(12)).apply { marginStart = dp(9); marginEnd = dp(9) })
         onde.addView(TextView(this).apply {
             text = texto
-            setTextColor(cor)
-            textSize = 14f
-            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
-            setBackgroundResource(R.drawable.bg_selo)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
-            ).apply { marginEnd = dp(8) }
-            if (icone != 0) Icones.inicio(this, icone, 1.0f)
+            setTextColor(0xFFE6E6E6.toInt())
+            textSize = 13f
+            maxLines = 1
+            if (caixa) {
+                setBackgroundResource(R.drawable.bg_selo)
+                setPadding(dp(5), 0, dp(5), 0)
+            }
+            if (icone != 0) {
+                Icones.inicio(this, icone, 1.0f)
+                compoundDrawablesRelative[0]?.mutate()?.setTint(0xFFFFC83D.toInt())
+                compoundDrawableTintList = android.content.res.ColorStateList.valueOf(0xFFFFC83D.toInt())
+            }
         })
     }
 
@@ -638,4 +571,42 @@ internal fun android.app.Activity.sinopseInteira(titulo: String, texto: String) 
     janela.window?.setDimAmount(0.8f)
     janela.show()
     rolagem.requestFocus()
+}
+
+/** "Também pode gostar": cartões deitados, com o nome sobre a imagem. */
+private class RelacionadosAdapter(
+    private val aoEscolher: (Vod.Achado) -> Unit,
+) : RecyclerView.Adapter<RelacionadosAdapter.Holder>() {
+
+    private var itens: List<Detalhes.Trabalho> = emptyList()
+
+    fun trocar(novos: List<Detalhes.Trabalho>) {
+        itens = novos
+        notifyDataSetChanged()
+    }
+
+    class Holder(view: View) : RecyclerView.ViewHolder(view) {
+        val imagem: ImageView = view.findViewById(R.id.relImagem)
+        val nome: TextView = view.findViewById(R.id.relNome)
+    }
+
+    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+        val view = LayoutInflater.from(parent.context).inflate(R.layout.item_relacionado, parent, false)
+        view.clipToOutline = true
+        val holder = Holder(view)
+        view.onFocusChangeListener = FichaActivity.crescerNoFoco
+        view.setOnKeyListener { _, codigo, evento -> Cartoes.segurarNasPontas(holder, codigo, evento) }
+        return holder
+    }
+
+    override fun onBindViewHolder(holder: Holder, position: Int) {
+        val t = itens[position]
+        holder.nome.text = t.achado.titulo
+        holder.imagem.dispose()
+        holder.imagem.setImageDrawable(null)
+        (t.larga ?: t.capa)?.let { holder.imagem.load(it) { crossfade(150) } }
+        holder.itemView.setOnClickListener { aoEscolher(t.achado) }
+    }
+
+    override fun getItemCount() = itens.size
 }

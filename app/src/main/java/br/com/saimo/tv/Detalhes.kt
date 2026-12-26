@@ -247,7 +247,7 @@ object Detalhes {
     }
 
     /** Um trabalho da pessoa que existe no acervo, com a capa que o TMDB já mandou. */
-    data class Trabalho(val achado: Vod.Achado, val capa: String?, val papel: String)
+    data class Trabalho(val achado: Vod.Achado, val capa: String?, val papel: String, val larga: String? = null)
 
     /** Mantido para quem chamava: o índice agora é o da busca, sem cópia. */
     suspend fun aquecer(context: Context) {
@@ -355,7 +355,9 @@ object Detalhes {
                     if (!vistos.add(achado.nomeCompleto)) continue
                     val capa = item.optString("poster_path").takeIf { it.isNotBlank() && it != "null" }
                         ?.let { IMAGENS + "w185" + it } ?: Generos.capa(achado.nomeCompleto, serie)
-                    saida += Trabalho(achado, capa, "")
+                    val larga = item.optString("backdrop_path").takeIf { it.isNotBlank() && it != "null" }
+                        ?.let { IMAGENS + "w300" + it }
+                    saida += Trabalho(achado, capa, "", larga)
                     if (saida.size >= 20) return@withContext saida
                 }
             }

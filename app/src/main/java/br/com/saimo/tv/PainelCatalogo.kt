@@ -43,7 +43,7 @@ object PainelCatalogo {
             grade("INFANTIL", 0x770B5C99, GradeActivity.KIDS),
             grade("NOVIDADES", 0x88801020, GradeActivity.TUDO),
             grade("ANIMES", 0x88A86420, GradeActivity.ANIMES),
-            grade("DORAMAS", 0x886B2F7A, GradeActivity.DORAMAS),
+            grade("DORAMAS", 0x88282828, GradeActivity.DORAMAS),
             grade("DOCUMENTÁRIO", 0x77285A2C, GradeActivity.TUDO, "Documentário"),
             grade("REALITIES", 0x880A3D8F, GradeActivity.TUDO, "Reality"),
             grade("MÚSICA", 0x88A32A2A, GradeActivity.TUDO, "Música"),
@@ -101,8 +101,8 @@ object PainelCatalogo {
                 setTextColor(-1)
                 setPadding(px(16), px(8), px(16), px(8))
                 background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), forma(0x99414866.toInt(), -1, 2))
-                    addState(intArrayOf(), forma(0x33414866))
+                    addState(intArrayOf(android.R.attr.state_focused), forma(0x99282828.toInt(), -1, 2))
+                    addState(intArrayOf(), forma(0x33282828))
                 }
                 isFocusable = true
                 isClickable = true
