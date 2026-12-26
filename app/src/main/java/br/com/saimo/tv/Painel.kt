@@ -58,9 +58,9 @@ object Painel {
         titulo: String,
         itens: List<Item>,
         subtitulo: String? = null,
-        aoFechar: (() -> Unit)? = null,
         /// Gravity.START ou END: cartão pequeno nesse canto de baixo, sem encolher o vídeo.
         canto: Int? = null,
+        aoFechar: (() -> Unit)? = null,
     ): Dialog? {
         if (activity.isFinishing || activity.isDestroyed || itens.isEmpty()) return null
         val dialogo = Dialog(activity, android.R.style.Theme_Translucent_NoTitleBar)
