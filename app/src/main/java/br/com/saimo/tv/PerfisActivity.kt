@@ -69,7 +69,7 @@ class PerfisActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         obrigatoria = intent.getBooleanExtra(EXTRA_OBRIGATORIA, false)
         modo = if (intent.getStringExtra(EXTRA_MODO) == "gerenciar") Modo.GERENCIAR else Modo.ESCOLHER
-        raiz = FrameLayout(this).apply { setBackgroundResource(R.drawable.bg_escolha) }
+        raiz = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         setContentView(raiz)
     }
 
@@ -270,7 +270,7 @@ class PerfisActivity : AppCompatActivity() {
             textSize = 20f
             setTextColor(Color.WHITE)
             setHintTextColor(Color.argb(120, 255, 255, 255))
-            setBackgroundResource(R.drawable.bg_campo)
+            setBackgroundResource(R.drawable.bg_campo_perfil)
             setPadding(dp(16), dp(10), dp(16), dp(10))
             imeOptions = EditorInfo.IME_ACTION_DONE
             addTextChangedListener(object : android.text.TextWatcher {
@@ -367,7 +367,7 @@ class PerfisActivity : AppCompatActivity() {
                 textSize = 18f
                 setTextColor(Color.WHITE)
                 setHintTextColor(Color.argb(120, 255, 255, 255))
-                setBackgroundResource(R.drawable.bg_campo)
+                setBackgroundResource(R.drawable.bg_campo_perfil)
                 setPadding(dp(12), dp(8), dp(12), dp(8))
                 TecladoSaimo.ligar(this)
             }
@@ -459,7 +459,7 @@ class PerfisActivity : AppCompatActivity() {
         isFocusable = true
         isClickable = true
         gravity = Gravity.CENTER
-        setBackgroundResource(R.drawable.botao_ficha)
+        setBackgroundResource(R.drawable.botao_perfil)
         setTextColor(ContextCompat.getColorStateList(this@PerfisActivity, R.color.texto_botao_ficha))
         setPadding(dp(22), dp(10), dp(22), dp(10))
         layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -524,7 +524,8 @@ class PerfisActivity : AppCompatActivity() {
     private fun moldura(raioDp: Int, marcado: Boolean, branco: Boolean = false) = GradientDrawable().apply {
         cornerRadius = dp(raioDp).toFloat()
         setColor(Color.TRANSPARENT)
-        if (marcado) setStroke(dp(3), if (branco) Color.WHITE else Color.rgb(79, 243, 224))
+        if (marcado) setStroke(dp(if (branco) 3 else 2), Color.WHITE)
+        else setStroke(dp(1), Color.rgb(48, 48, 48))
     }
 
     private fun redondo(avatar: String, raioDp: Int): android.graphics.drawable.Drawable? {

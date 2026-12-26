@@ -203,6 +203,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 val (v, _) = itensDoMenu[i]
                 itensDoMenu[i] = v to Perfis.ativo().nome
                 if (!menuRecolhido) v.text = Perfis.ativo().nome
+                v.contentDescription = Perfis.ativo().nome
+                fotoDoPerfilNoMenu(v, (resources.displayMetrics.heightPixels * 0.047f).toInt())
             }
             handler.removeCallbacks(relogioDoGuia)
             handler.post(relogioDoGuia)
@@ -556,25 +558,32 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 .apply { bottomMargin = (altura * 0.008f).toInt() })
         }
         fun ir(aba: Aba) = MenuGlobal.ir(this, aba, Aba.INICIO)
-        item(Aba.BUSCAR, "Busca", R.drawable.ic_search) { ir(Aba.BUSCAR) }
-        item(Aba.INICIO, "Início", R.drawable.ic_home) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
-        item(Aba.AO_VIVO, "Agora na TV", R.drawable.ic_transmissao) { ir(Aba.AO_VIVO) }
-        item(Aba.ON_DEMAND, "Catálogo", R.drawable.ic_pasta) { escolherNoCatalogo() }
+        item(Aba.BUSCAR, "Busca", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
+        item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
+        item(Aba.AO_VIVO, "Agora na TV", R.drawable.ic_menu_tv) { ir(Aba.AO_VIVO) }
+        item(Aba.ON_DEMAND, "Catálogo", R.drawable.ic_menu_lista) { escolherNoCatalogo() }
         if (!BuildConfig.LOJA) {
             val planos = android.text.SpannableString("Conheça os planos  TV").apply {
                 setSpan(android.text.style.BackgroundColorSpan(0xFFB51225.toInt()), length - 2, length, 0)
                 setSpan(android.text.style.RelativeSizeSpan(0.75f), length - 2, length, 0)
             }
-            item(Aba.APOIE, planos, R.drawable.ic_sacola) { ir(Aba.APOIE) }
+            item(Aba.APOIE, planos, R.drawable.ic_menu_planos) { ir(Aba.APOIE) }
         }
         item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
-        item(Aba.AJUSTES, "Configurações", R.drawable.ic_settings) { ir(Aba.AJUSTES) }
+        fotoDoPerfilNoMenu(lista.findViewWithTag(Aba.PERFIL), icone_)
+        item(Aba.AJUSTES, "Configurações", R.drawable.ic_menu_ajustes) { ir(Aba.AJUSTES) }
         return ScrollView(this).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(dp(MENU_ABERTO), LinearLayout.LayoutParams.MATCH_PARENT)
             addView(lista)
         }
+    }
+
+    /** No item do perfil, a foto escolhida no lugar do ícone. */
+    private fun fotoDoPerfilNoMenu(v: TextView, lado: Int) {
+        val foto = PerfisActivity.avatarDrawable(this, Perfis.ativo(), lado) ?: return
+        v.setCompoundDrawablesRelative(foto, null, null, null)
     }
 
     private var painelCatalogo: View? = null
