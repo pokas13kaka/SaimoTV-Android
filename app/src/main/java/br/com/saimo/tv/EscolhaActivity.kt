@@ -45,22 +45,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private var menuRecolhido = false
     private var animacaoMenu: android.animation.ValueAnimator? = null
     private var sombraMenu: View? = null
-    private var canaisDoPainel: List<Channel?> = emptyList()
-    private var larguraDoCartao = 0
-    private val relogioDoGuia = object : Runnable {
-        override fun run() {
-            mostrarDestaque()
-            handler.postDelayed(this, 60_000)
-        }
-    }
-    /* Os canais do painel grande passam sozinhos; qualquer tecla reinicia a contagem. */
-    private var indiceDoPainel = 0
-    private val girarCanais = object : Runnable {
-        override fun run() {
-            proximoCanal()
-            handler.postDelayed(this, TEMPO_DO_CANAL)
-        }
-    }
+    private var buscaDoHeroi: kotlinx.coroutines.Job? = null
+    private var acaoDoHeroi: (() -> Unit)? = null
     private lateinit var status: TextView
     private lateinit var conteudo: ScrollView
     private lateinit var secaoContinuar: LinearLayout
@@ -85,14 +71,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         if (tv) {
             window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF050507.toInt()))
             montarDestaque()
-            lifecycleScope.launch(semDerrubar) {
-                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    if (Remote.channels.isEmpty()) Remote.loadCached(this@EscolhaActivity)
-                }
-                Epg.carregarCache(applicationContext)
-                mostrarDestaque()
-                Epg.load(applicationContext) { runOnUiThread { mostrarDestaque() } }
-            }
         } else montarCards()
 
         // A abertura entra antes de tudo e a tela carrega por baixo dela.
@@ -206,10 +184,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 v.contentDescription = Perfis.ativo().nome
                 fotoDoPerfilNoMenu(v, (resources.displayMetrics.heightPixels * 0.047f).toInt())
             }
-            handler.removeCallbacks(relogioDoGuia)
-            handler.post(relogioDoGuia)
-            handler.removeCallbacks(girarCanais)
-            handler.postDelayed(girarCanais, TEMPO_DO_CANAL)
         }
         // Favoritos e "continuar" podem ter mudado em outra tela.
         lifecycleScope.launch(semDerrubar) { atualizarTela() }
@@ -219,8 +193,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     override fun onPause() {
         super.onPause()
         Conta.cancelar(aoSincronizar)
-        handler.removeCallbacks(relogioDoGuia)
-        handler.removeCallbacks(girarCanais)
         if (Connect.listener === this) Connect.listener = null
     }
 
@@ -247,7 +219,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     focado?.focusSearch(View.FOCUS_UP)?.requestFocus()
                     return true
                 }
-                if (focado == null || (!conteudo.hasFocus() && painelCatalogo?.hasFocus() != true)) {
+                if (focado == null || (!conteudo.hasFocus() && !(tv && findViewById<View>(R.id.homeHeroi).hasFocus()) && painelCatalogo?.hasFocus() != true)) {
                     MenuGlobal.focar(barraMenu, Aba.INICIO)
                     return true
                 }
@@ -366,6 +338,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             setPadding(dp(18), dp(18), dp(18), dp(18))
             background = fundoDoCard()
             setOnFocusChangeListener { v, foco ->
+                if (foco) destacar(nomeDaCapa, serie, aoEscolher)
                 val escala = if (foco) 1.06f else 1f
                 v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
             }
@@ -400,7 +373,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         if (isFinishing || isDestroyed) return
         val canais = MinhasListas.somar(Remote.channels, false)
         if (tv) {
-            mostrarDestaque()
             lifecycleScope.launch(semDerrubar) { mostrarFilmes() }
         } else {
             canaisTv.text = if (canais.isEmpty()) "" else "${canais.size} canais"
@@ -413,11 +385,13 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         if (!temFonte) {
             // Esconde o conteúdo para o aviso não ficar por cima dos cards.
             conteudo.visibility = View.INVISIBLE
+            if (tv) findViewById<View>(R.id.homeHeroi).visibility = View.INVISIBLE
             mostrarVazio(getString(R.string.vazio_inicio))
             quandoAberturaAcabar { focarBotaoDoVazio() }
         } else {
             esconderVazio()
             conteudo.visibility = View.VISIBLE
+            if (tv) findViewById<View>(R.id.homeHeroi).visibility = View.VISIBLE
             if (primeiraVez) {
                 primeiraVez = false
                 quandoAberturaAcabar { focarPrimeiro() }
@@ -609,6 +583,12 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     /** Com o Catálogo aberto a tela inicial some: o fundo fica todo preto. */
     private fun desfocarFundo(sim: Boolean) {
         conteudo.alpha = if (sim) 0f else 1f
+        if (tv) {
+            val heroi = findViewById<android.view.ViewGroup>(R.id.homeHeroi)
+            heroi.alpha = if (sim) 0f else 1f
+            heroi.descendantFocusability = if (sim) android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS else android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
+            fundoDoTitulo.alpha = if (sim) 0f else 1f
+        }
         (conteudo as android.view.ViewGroup).descendantFocusability =
             if (sim) android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS else android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
     }
@@ -618,19 +598,12 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private fun montarDestaque() {
         montarFundo()
         sobreporMenu()
-        // Sem relógio: o painel sobe para o lugar dele.
-        findViewById<View>(R.id.homeRelogio).visibility = View.GONE
-        (findViewById<View>(R.id.inicioCards).layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
-        // Proporcional à altura da tela, para as faixas aparecerem embaixo.
-        findViewById<View>(R.id.inicioCards).layoutParams.height = (resources.displayMetrics.heightPixels * 0.52f).toInt()
-        // O painel acompanha a largura: cresce quando o menu recolhe.
-        findViewById<View>(R.id.homeCarrossel).addOnLayoutChangeListener { v, esq, _, dir, _, _, _, _, _ ->
-            val nova = dir - esq - dp(80)
-            if (nova > 0 && nova != larguraDoCartao) {
-                larguraDoCartao = nova
-                v.post { ajustarCartoes() }
-            }
-        }
+        // O destaque ocupa 60% da altura; as fileiras rolam no que sobra.
+        val altura = (resources.displayMetrics.heightPixels * 0.60f).toInt()
+        findViewById<View>(R.id.homeHeroi).layoutParams.height = altura
+        (conteudo.layoutParams as FrameLayout.LayoutParams).topMargin = altura
+        cardTv = findViewById(R.id.homeAssistir)
+        cardTv.setOnClickListener { acaoDoHeroi?.invoke() }
         // Andar para os lados recolhe o menu. Ele fica recolhido ao subir ou
         // descer e só abre quando o foco volta para ele.
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { antigo, novo ->
@@ -641,7 +614,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             recolherMenu(faixa?.id != R.id.menuGlobalAbas)
         }
         recolherMenu(true)
-        mostrarDestaque()
         montarLigas()
     }
 
@@ -669,11 +641,98 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         pai.addView(camadas, LinearLayout.LayoutParams(-1, -1))
     }
 
-    /** Fundo preto da tela inicial. */
+    private lateinit var fundoDoTitulo: FrameLayout
+    private lateinit var imagemDeFundo: ImageView
+
+    /** A imagem do título em foco, atrás de tudo (inclusive do menu), com degradês para ler o texto. */
     private fun montarFundo() {
         (findViewById<View>(R.id.inicioConteudo).parent as View).background = null
-        val fundo = View(this).apply { setBackgroundColor(Color.BLACK) }
-        findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundo, 0, FrameLayout.LayoutParams(-1, -1))
+        imagemDeFundo = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+        fun sombra(lado: GradientDrawable.Orientation, vararg cores: Int) = View(this).apply {
+            background = GradientDrawable(lado, cores)
+        }
+        fundoDoTitulo = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+            addView(imagemDeFundo, FrameLayout.LayoutParams(-1, -1))
+            addView(sombra(GradientDrawable.Orientation.LEFT_RIGHT,
+                0xE6000000.toInt(), 0x99000000.toInt(), 0x00000000), FrameLayout.LayoutParams(-1, -1))
+            addView(sombra(GradientDrawable.Orientation.BOTTOM_TOP,
+                0xFF000000.toInt(), 0xD9000000.toInt(), 0x00000000), FrameLayout.LayoutParams(-1, -1))
+        }
+        findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundoDoTitulo, 0, FrameLayout.LayoutParams(-1, -1))
+    }
+
+    /** Troca o nome grande, os dados e o fundo pelo título em que o controle está. */
+    private fun destacar(titulo: String, serie: Boolean, abrir: () -> Unit) {
+        acaoDoHeroi = abrir
+        val nome = findViewById<TextView>(R.id.homeNome)
+        val limpo = Generos.semAno(titulo)
+        if (nome.text.toString() == limpo) return
+        nome.text = limpo
+        val info = findViewById<TextView>(R.id.homeInfo)
+        val sinopse = findViewById<TextView>(R.id.homeSinopse)
+        val elenco = findViewById<TextView>(R.id.homeElenco)
+        info.text = ""; sinopse.text = ""; elenco.text = ""
+        buscaDoHeroi?.cancel()
+        buscaDoHeroi = lifecycleScope.launch(semDerrubar) {
+            // Quem passa direto pelos cartazes não gera pedido.
+            kotlinx.coroutines.delay(300)
+            val ficha = Detalhes.de(titulo, serie)
+            val fundo = ficha?.fundo?.replace("/w780", "/w1280")
+            if (fundo == null) imagemDeFundo.setImageDrawable(null) else imagemDeFundo.load(fundo)
+            if (ficha == null) return@launch
+            info.text = listOfNotNull(ficha.generos.firstOrNull(), ficha.classificacao,
+                ficha.duracao?.let { "$it min" }, ficha.ano.ifBlank { null }).joinToString("   •   ")
+            sinopse.text = ficha.sinopse
+            if (ficha.elenco.isNotEmpty())
+                elenco.text = "Estrelando: " + ficha.elenco.take(3).joinToString(", ") { it.nome }
+        }
+    }
+
+    private fun abrirFicha(item: Destaques.Item) = FichaActivity.abrir(this,
+        Alvo(item.titulo, item.serie, item.letra, item.ano, if (item.daColecao) item.colecao else ""))
+
+    /** Os "em alta" ao lado do nome: o que ficou para trás some, e reaparece ao voltar. */
+    private fun preencherAlta(itens: List<Destaques.Item>) {
+        val linha = findViewById<LinearLayout>(R.id.homeAlta)
+        val rolagem = findViewById<android.widget.HorizontalScrollView>(R.id.homeAltaRolagem)
+        val tinhaFoco = linha.hasFocus()
+        linha.removeAllViews()
+        for (item in itens) {
+            val arte = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
+            val logo = ImageView(this).apply { scaleType = ImageView.ScaleType.FIT_START }
+            val nome = texto(item.titulo, 12f).apply { gravity = Gravity.CENTER; maxLines = 2 }
+            val cartao = FrameLayout(this).apply {
+                setBackgroundResource(R.drawable.home_capa_fundo)
+                clipToOutline = true
+                foreground = getDrawable(R.drawable.home_capa_foco)
+                isFocusable = true
+                isClickable = true
+                contentDescription = item.titulo
+                addView(nome, FrameLayout.LayoutParams(-1, -1))
+                addView(arte, FrameLayout.LayoutParams(-1, -1))
+                addView(logo, FrameLayout.LayoutParams(dp(100), dp(36), Gravity.BOTTOM or Gravity.START)
+                    .apply { leftMargin = dp(8); bottomMargin = dp(6) })
+                setOnClickListener { abrirFicha(item) }
+            }
+            cartao.setOnFocusChangeListener { v, foco ->
+                if (!foco) return@setOnFocusChangeListener
+                val posicao = linha.indexOfChild(v)
+                for (i in 0 until linha.childCount)
+                    linha.getChildAt(i).animate().alpha(if (i < posicao) 0f else 1f).setDuration(180).start()
+                v.post { rolagem.smoothScrollTo(v.left, 0) }
+                destacar(item.titulo, item.serie) { abrirFicha(item) }
+            }
+            linha.addView(cartao, LinearLayout.LayoutParams(dp(168), dp(96)).apply { marginEnd = dp(10) })
+            lifecycleScope.launch(semDerrubar) {
+                val ficha = Detalhes.de(item.titulo, item.serie)
+                (ficha?.fundo ?: item.capa.ifEmpty { null })?.let { arte.load(it) }
+                ficha?.logo?.let { logo.load(it) }
+            }
+        }
+        // Espaço no fim para até o último cartão chegar ao começo da fileira.
+        rolagem.post { linha.setPadding(0, dp(8), (rolagem.width - dp(178)).coerceAtLeast(0), dp(8)) }
+        if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
     }
 
     /** Vidro cinza-azulado com borda branca e cantos de 14dp. */
@@ -688,157 +747,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         addState(intArrayOf(), GradientDrawable())
     }
 
-    private fun proximoCanal() {
-        if (catalogoAberto) return
-        val linha = findViewById<LinearLayout>(R.id.homeHeroLista)
-        if (linha.childCount < 2) return
-        val focado = linha.indexOfChild(linha.focusedChild)
-        indiceDoPainel = ((if (focado >= 0) focado else indiceDoPainel) + 1) % linha.childCount
-        val cartao = linha.getChildAt(indiceDoPainel)
-        // Com o foco no painel, ele anda junto (o cartão focado é o que abre).
-        if (focado >= 0) cartao.requestFocus()
-        findViewById<android.widget.HorizontalScrollView>(R.id.homeCarrossel).smoothScrollTo(cartao.left, 0)
-    }
-
-    override fun onUserInteraction() {
-        super.onUserInteraction()
-        if (!tv) return
-        handler.removeCallbacks(girarCanais)
-        handler.postDelayed(girarCanais, TEMPO_DO_CANAL)
-    }
-
-    private fun ajustarCartoes() {
-        val linha = findViewById<LinearLayout>(R.id.homeHeroLista)
-        for (i in 0 until linha.childCount) {
-            val v = linha.getChildAt(i)
-            v.layoutParams = v.layoutParams.apply { width = larguraDoCartao }
-        }
-        val focado = linha.focusedChild ?: return
-        linha.post { findViewById<android.widget.HorizontalScrollView>(R.id.homeCarrossel).scrollTo(focado.left, 0) }
-    }
-
-    /** Canais de esportes da fonte; sem nenhum, o último canal visto. */
-    private fun canaisParaOPainel(): List<Channel?> {
-        val canais = MinhasListas.somar(Remote.channels, false)
-        val ultimo = canais.firstOrNull { it.name == Preferencias.ultimoCanal }
-        if (Kids.ativo()) return listOf(ultimo)
-        // Só os canais escolhidos, na ordem de PRINCIPAIS.
-        val ordenados = canais.sortedBy { it.name.lowercase() }
-        val escolhidos = PRINCIPAIS.mapNotNull { (chave, _) ->
-            // Nome sem a qualidade ("HBO FHD" conta como "HBO").
-            fun nome(c: Channel) = simples(c.name).removeSuffix("fhd").removeSuffix("hd").removeSuffix("sd")
-            ordenados.firstOrNull { nome(it) == chave || nome(it) == chave + "1" }
-                // TNT, HBO e afins têm irmãos ("TNT Sports", "HBO 2"): só o nome exato.
-                ?: if (chave in SO_NOME_EXATO) null else ordenados.firstOrNull { nome(it).startsWith(chave) }
-        }.distinctBy { it.name }
-        return escolhidos.ifEmpty { listOf(ultimo ?: canais.firstOrNull()) }
-    }
-
-    /** "CazéTV" e "Disney+ 1" viram "cazetv" e "disney1". */
-    private fun simples(nome: String) = java.text.Normalizer.normalize(nome, java.text.Normalizer.Form.NFD)
-        .lowercase().filter { it in 'a'..'z' || it in '0'..'9' }
-
-    private fun imagemDoCanal(nome: String?): Int? {
-        val chave = simples(nome.orEmpty())
-        return PRINCIPAIS.firstOrNull { chave.startsWith(it.first) }?.second
-    }
-
-    private fun mostrarDestaque() {
-        if (!tv || isFinishing || isDestroyed) return
-        val canais = canaisParaOPainel()
-        val linha = findViewById<LinearLayout>(R.id.homeHeroLista)
-        if (canais.map { it?.name } != canaisDoPainel.map { it?.name } || linha.childCount == 0) {
-            val focado = linha.indexOfChild(linha.focusedChild)
-            linha.removeAllViews()
-            canais.forEach { canal ->
-                linha.addView(cartaoGrande(canal), LinearLayout.LayoutParams(
-                    if (larguraDoCartao > 0) larguraDoCartao else dp(600),
-                    LinearLayout.LayoutParams.MATCH_PARENT).apply { marginEnd = dp(12) })
-            }
-            cardTv = linha.getChildAt(0)
-            if (focado >= 0) linha.getChildAt(focado.coerceAtMost(linha.childCount - 1))?.requestFocus()
-        }
-        canaisDoPainel = canais
-        val hora = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
-        canais.forEachIndexed { i, canal -> preencherCartao(linha.getChildAt(i), canal, hora) }
-    }
-
-    private class Partes(val arte: ImageView, val logo: ImageView, val hora: TextView, val programa: TextView, val nome: TextView)
-
-    private fun cartaoGrande(canal: Channel?): View {
-        fun borda(cor: Int, largura: Int) = GradientDrawable().apply {
-            cornerRadius = dp(18).toFloat()
-            setStroke(dp(largura), cor)
-        }
-        val arte = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP }
-        val logo = ImageView(this)
-        fun etiqueta(fundo: Int) = texto("", 13f).apply {
-            setBackgroundResource(fundo)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-        }
-        val agora = etiqueta(R.drawable.home_tag_vermelha).apply { text = "Agora na TV" }
-        val hora = etiqueta(R.drawable.home_tag_hora)
-        fun linhaDeTexto(tamanho: Float) = texto("", tamanho).apply {
-            gravity = Gravity.START
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            setShadowLayer(8f, 0f, 2f, Color.BLACK)
-        }
-        val programa = linhaDeTexto(24f)
-        val nome = linhaDeTexto(15f)
-        val textos = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(20), dp(20), dp(20))
-            addView(LinearLayout(this@EscolhaActivity).apply {
-                addView(agora)
-                addView(hora, LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) })
-            })
-            addView(programa, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) })
-            addView(nome)
-        }
-        return FrameLayout(this).apply {
-            tag = Partes(arte, logo, hora, programa, nome)
-            setBackgroundResource(R.drawable.home_hero)
-            clipToOutline = true
-            foreground = StateListDrawable().apply {
-                addState(intArrayOf(android.R.attr.state_focused), borda(0xFFF5F5FA.toInt(), 3))
-                addState(intArrayOf(), borda(0x66F5F5FA, 1))
-            }
-            isFocusable = true
-            isClickable = true
-            addView(arte, FrameLayout.LayoutParams(-1, -1))
-            addView(logo, FrameLayout.LayoutParams(dp(200), dp(120), Gravity.END or Gravity.CENTER_VERTICAL)
-                .apply { marginEnd = dp(40) })
-            addView(textos, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            setOnClickListener { if (canal == null) abrirAoVivo() else sintonizarCanal(canal.name, null) }
-            setOnFocusChangeListener { v, foco ->
-                // O focado fica à esquerda e o próximo aparece pela metade à direita.
-                if (foco) v.post { this@EscolhaActivity.findViewById<android.widget.HorizontalScrollView>(R.id.homeCarrossel).smoothScrollTo(v.left, 0) }
-            }
-        }
-    }
-
-    private fun preencherCartao(cartao: View, canal: Channel?, hora: SimpleDateFormat) {
-        val p = cartao.tag as Partes
-        val atual = canal?.let { Epg.nowNext(it.name) }?.first
-        p.nome.text = canal?.name.orEmpty()
-        p.programa.text = atual?.title ?: canal?.name ?: "TV ao vivo"
-        p.hora.text = atual?.let { "${hora.format(Date(it.start))} - ${hora.format(Date(it.stop))}" }.orEmpty()
-        p.hora.visibility = if (atual == null) View.GONE else View.VISIBLE
-        // Cada um dos cinco canais tem a própria imagem.
-        val imagem = imagemDoCanal(canal?.name)
-        if (p.arte.tag != imagem) {
-            p.arte.tag = imagem
-            if (imagem == null) p.arte.setImageDrawable(null) else p.arte.load(imagem)
-        }
-        // A imagem do canal já traz a marca; o logo pequeno só entra sem ela.
-        p.logo.visibility = if (imagem == null) View.VISIBLE else View.GONE
-        if (p.logo.tag != canal?.logo) {
-            p.logo.tag = canal?.logo
-            p.logo.load(canal?.logo)
-        }
-    }
-
+    /** Abre ou recolhe os nomes do menu. */
     private fun recolherMenu(recolher: Boolean) {
         if (recolher == menuRecolhido) return
         val menu = barraMenu ?: return
@@ -925,17 +834,21 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     private suspend fun mostrarFilmes() {
         val filas = Destaques.filas(this)
-        val filmes = filas.firstOrNull { f -> f.itens.any { !it.serie } }
-        val series = filas.firstOrNull { f -> f.itens.any { it.tipo == 's' } }
-        val listaDeFilmes = filmes?.itens?.filter { !it.serie }?.take(15).orEmpty()
-        val listaDeSeries = series?.itens?.filter { it.tipo == 's' }?.take(15).orEmpty()
-        val chaves = (listaDeFilmes + listaDeSeries).map { it.titulo + it.capa }
+        val todos = filas.flatMap { it.itens }.distinctBy { it.tipo + it.titulo }
+        val filmes = todos.filter { it.tipo == 'f' }.take(20)
+        val series = todos.filter { it.tipo == 's' }.take(20)
+        val animes = todos.filter { it.tipo == 'a' }.take(20)
+        val chaves = (filmes + series + animes).map { it.titulo + it.capa }
         // Só refaz quando a lista muda, para o foco não pular ao voltar.
         if (chaves == filmesMostrados) return
         filmesMostrados = chaves
-        findViewById<TextView>(R.id.homeFilmesTitulo).text = filmes?.titulo.orEmpty()
-        preencherFaixa(R.id.homeFilmesGrupo, R.id.homeFilmes, listaDeFilmes)
-        preencherFaixa(R.id.homeSeriesGrupo, R.id.homeSeries, listaDeSeries)
+        // Em alta: os primeiros de cada tipo, alternando filme e série.
+        val alta = (0 until 6).flatMap { listOfNotNull(filmes.getOrNull(it), series.getOrNull(it)) }
+        preencherAlta(alta)
+        preencherFaixa(R.id.homeFilmesGrupo, R.id.homeFilmes, filmes)
+        preencherFaixa(R.id.homeSeriesGrupo, R.id.homeSeries, series)
+        preencherFaixa(R.id.homeAnimesGrupo, R.id.homeAnimes, animes)
+        alta.firstOrNull()?.let { primeiro -> destacar(primeiro.titulo, primeiro.serie) { abrirFicha(primeiro) } }
     }
 
     private fun preencherFaixa(grupo: Int, faixa: Int, itens: List<Destaques.Item>) {
@@ -945,7 +858,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         linha.removeAllViews()
         for (item in itens) {
             val cartao = cartaoDeCapa(item.titulo, item.titulo, item.capa, item.serie) {
-                FichaActivity.abrir(this, Alvo(item.titulo, item.serie, item.letra, item.ano))
+                abrirFicha(item)
             }
             linha.addView(cartao, LinearLayout.LayoutParams(dp(118), dp(172)).apply { marginEnd = dp(10) })
         }
@@ -1026,7 +939,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             "megapix" to R.drawable.fundo_megapix,
             "tnt" to R.drawable.fundo_tnt,
         )
-        private const val TEMPO_DO_CANAL = 4_000L
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
         /// Larguras do menu lateral, em dp: com os nomes e só com os ícones.
         private const val MENU_ABERTO = 260
