@@ -11,8 +11,7 @@ import java.util.concurrent.TimeUnit
  * Os dois endereços das listas no formato do Saimo (canais, e filmes e séries),
  * informados por quem usa o app.
  *
- * O app não traz endereço nenhum: sem um endereço (ou sem uma lista própria
- * em "Minhas listas") as telas ficam vazias e pedem uma lista. Em Ajustes >
+ * O app já vem com os dois endereços padrão (abaixo). Em Ajustes >
  * Listas a pessoa informa, troca ou desativa (valor vazio) cada endereço. Lista
  * sem endereço não faz nenhum pedido de rede. Quem já usava um endereço o tem
  * gravado nas preferências e continua com ele.
@@ -26,6 +25,10 @@ object Enderecos {
     /// Quando os endereços foram escolhidos (ms; 0 = nunca). Na sincronia
     /// com o celular pelo Saimo Connect vale o mais recente.
     private const val EM = "linksEm"
+
+    /// Listas que já vêm no app; o que for trocado ou desativado em Ajustes vale mais.
+    private const val CANAIS_PADRAO = "https://canais-saimo.pages.dev/"
+    private const val FILMES_PADRAO = "https://filmes-saimo.pages.dev/"
 
     /// Base já normalizada (termina em `/`), ou nulo quando não há endereço.
     @Volatile
@@ -41,9 +44,9 @@ object Enderecos {
     /** Chamado uma vez, na criação do app, antes de qualquer tela. */
     fun iniciar(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        // Valor guardado vale (vazio = desativada); sem valor, não há endereço.
-        canais = normalizar(prefs.getString(CANAIS, "").orEmpty())
-        filmes = normalizar(prefs.getString(FILMES, "").orEmpty())
+        // Valor guardado vale (vazio = desativada); sem valor, entra a lista padrão.
+        canais = normalizar(prefs.getString(CANAIS, CANAIS_PADRAO).orEmpty())
+        filmes = normalizar(prefs.getString(FILMES, FILMES_PADRAO).orEmpty())
         if (!prefs.getBoolean(MIGRADO, false)) {
             // Versões anteriores baixavam as listas de endereços fixos. Quem
             // atualiza começa vazio: favoritos, progresso e ajustes ficam.
