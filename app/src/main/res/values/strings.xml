@@ -315,6 +315,10 @@
     <string name="busca_comece">Digite o nome — os resultados aparecem enquanto você digita.</string>
     <string name="busca_pesquisar">Pesquisar…</string>
     <string name="busca_recomendados">Recomendados</string>
+    <string name="ficha_sobre">Sobre</string>
+    <string name="ficha_relacionados">Relacionados</string>
+    <string name="ficha_tambem">Também pode gostar</string>
+    <string name="ficha_ver_todos">Ver todos →</string>
     <string name="busca_voz">Voz</string>
     <string name="busca_espaco">espaço</string>
     <string name="busca_apagar">Apagar</string>
