@@ -36,6 +36,9 @@ object Atualizacao {
     private const val VISTO = "visto"
     private const val PENDENTE = "pendente"
 
+    /// Desligada: o app não procura nem oferece versão nova. Troque para true para religar.
+    private const val LIGADA = false
+
     /// Versão a que a pessoa respondeu "Depois" nesta abertura do app.
     @Volatile
     private var adiada: String? = null
@@ -52,6 +55,7 @@ object Atualizacao {
      */
     suspend fun procurar(context: Context, manual: Boolean = false): Versao? =
         withContext(Dispatchers.IO) {
+            if (!LIGADA) return@withContext null
             val prefs = context.getSharedPreferences(ARQUIVO, Context.MODE_PRIVATE)
             val forcar = manual || prefs.getString(PENDENTE, null) != null
             prefs.edit().putLong(VISTO, System.currentTimeMillis()).apply()
