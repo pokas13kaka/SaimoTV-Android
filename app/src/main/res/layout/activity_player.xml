@@ -183,19 +183,13 @@
                 android:textSize="19sp" />
         </LinearLayout>
 
-        <HorizontalScrollView
+        <LinearLayout
+            android:id="@+id/playerBotoes"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:clipToPadding="false"
-            android:scrollbars="none">
-            <LinearLayout
-                android:id="@+id/playerBotoes"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:gravity="center_vertical"
-                android:orientation="horizontal" />
-        </HorizontalScrollView>
+            android:layout_marginTop="6dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal" />
     </LinearLayout>
 
     <!-- Pular abertura / recapitulação. -->
