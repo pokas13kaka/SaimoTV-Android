@@ -857,6 +857,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             val logo = ImageView(this).apply {
                 setPadding(dp(14), dp(14), dp(14), dp(14))
                 if (liga == null) setImageResource(R.drawable.ic_football)
+                else if (liga.arte != 0) setImageResource(liga.arte)
             }
             fun circulo(borda: Int, largura: Int) = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
@@ -884,8 +885,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
                 }
                 setOnClickListener { CampeonatoActivity.abrir(this@EscolhaActivity, liga) }
-            }, LinearLayout.LayoutParams(dp(92), -2).apply { marginEnd = dp(8) })
-            if (liga != null) lifecycleScope.launch(semDerrubar) { Campeonatos.logo(liga)?.let { logo.load(it) } }
+            }, LinearLayout.LayoutParams(dp(88), -2).apply { marginEnd = dp(8) })
+            if (liga != null && liga.arte == 0) lifecycleScope.launch(semDerrubar) { Campeonatos.logo(liga)?.let { logo.load(it) } }
         }
     }
 
@@ -1010,12 +1011,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             "espn" to R.drawable.fundo_espn,
             "disney" to R.drawable.fundo_disney,
             "cazetv" to R.drawable.fundo_caze,
-            // Sem arte própria: o cartão mostra o logo do canal.
-            "hbo" to null,
-            "telecinepremium" to null,
-            "cinemax" to null,
-            "megapix" to null,
-            "tnt" to null,
+            "hbo" to R.drawable.fundo_hbo,
+            "telecinepremium" to R.drawable.fundo_telecine,
+            "cinemax" to R.drawable.fundo_cinemax,
+            "megapix" to R.drawable.fundo_megapix,
+            "tnt" to R.drawable.fundo_tnt,
         )
         private const val TEMPO_DO_CANAL = 4_000L
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")

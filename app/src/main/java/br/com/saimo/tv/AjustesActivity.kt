@@ -35,6 +35,10 @@ class AjustesActivity : TelaComMenu() {
 
 
     companion object {
+        private const val MINHAS_LISTAS = "Minhas Listas"
+        private const val MAIS_AJUSTES = "Mais ajustes"
+        private const val SOBRE = "Sobre o App"
+        private const val PARENTAL = "Controle parental"
         fun abrir(context: Context) = context.startActivity(Intent(context, AjustesActivity::class.java))
     }
 
@@ -44,6 +48,10 @@ class AjustesActivity : TelaComMenu() {
 
     /** Um grupo de ajustes: a tela abre com a lista deles e OK entra em um. */
     private class Categoria(val nome: String, val sobre: String, val itens: () -> List<Linha>)
+
+    private val tv = BuildConfig.FLAVOR != "celular"
+    /** Grupos de onde se veio (um grupo pode abrir outro), com a linha focada. */
+    private val pilha = mutableListOf<Pair<Categoria?, Int>>()
 
     /** O grupo aberto (nulo = a lista de grupos). */
     private var aberta: Categoria? = null
@@ -96,11 +104,15 @@ class AjustesActivity : TelaComMenu() {
             BuildConfig.VERSION_NAME, Aparelho.mac()
                 // Android 11+ esconde o MAC dos apps: fica o ID do Saimo no lugar.
                 ?: "indisponível neste Android (ID ${Preferencias.idCurto(this).ifBlank { "—" }})")
+        if (tv) {
+            barraMenu?.visibility = View.GONE
+            findViewById<View>(R.id.ajustesInicio).setOnClickListener { MenuGlobal.ir(this, Aba.INICIO, Aba.NENHUMA) }
+        }
         lista = findViewById(R.id.ajustesLista)
         lista.layoutManager = LinearLayoutManager(this)
         lista.adapter = adaptador
         // Recriada (ex.: depois de trocar o tamanho do texto): volta ao mesmo grupo.
-        savedInstanceState?.getString("ajustes.grupo")?.let { nome -> aberta = (categorias() + oQueMostrar()).firstOrNull { it.nome == nome } }
+        savedInstanceState?.getString("ajustes.grupo")?.let { nome -> aberta = (categorias() + oQueMostrar() + gruposDaTv()).firstOrNull { it.nome == nome } }
         posicaoDaCategoria = savedInstanceState?.getInt("ajustes.posGrupo", RecyclerView.NO_POSITION) ?: RecyclerView.NO_POSITION
         adaptador.linhas = linhas()
         focarQuandoPronto { lista.findViewHolderForAdapterPosition(if (aberta != null) 1 else 0)?.itemView }
@@ -153,6 +165,7 @@ class AjustesActivity : TelaComMenu() {
 
     private fun linhas(): List<Linha> {
         aberta?.let { c -> return listOf<Linha>(Secao(c.nome)) + c.itens() }
+        if (tv) return inicioDaTv()
         return listOf<Linha>(
             // Conta Saimo (opcional): primeira opção, em destaque enquanto não há conta. No Kids não aparece.
             *(if (Kids.ativo()) emptyArray() else arrayOf<Linha>(
@@ -213,7 +226,7 @@ class AjustesActivity : TelaComMenu() {
     }
 
     private fun abrirCategoria(c: Categoria) {
-        posicaoDaCategoria = lista.focusedChild?.let { lista.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION
+        pilha += aberta to (lista.focusedChild?.let { lista.getChildAdapterPosition(it) } ?: RecyclerView.NO_POSITION)
         aberta = c
         adaptador.linhas = linhas()
         lista.scrollToPosition(0)
@@ -221,12 +234,45 @@ class AjustesActivity : TelaComMenu() {
     }
 
     private fun fecharCategoria() {
-        aberta = null
+        // Tela recriada dentro de um grupo: a pilha se perdeu e volta à lista inicial.
+        val (anterior, posicao) = pilha.removeLastOrNull() ?: (null to posicaoDaCategoria)
+        aberta = anterior
         adaptador.linhas = linhas()
-        val alvo = posicaoDaCategoria.takeIf { it != RecyclerView.NO_POSITION } ?: 0
+        val alvo = posicao.takeIf { it != RecyclerView.NO_POSITION } ?: 0
         lista.scrollToPosition(alvo)
         focarQuandoPronto { lista.findViewHolderForAdapterPosition(alvo)?.itemView }
     }
+
+    /** A primeira tela da TV: seis cartões. */
+    private fun inicioDaTv(): List<Linha> {
+        val grupos = gruposDaTv().associateBy { it.nome }
+        fun linha(nome: String) = grupos.getValue(nome).let { g -> Opcao(g.nome, { g.sobre }) { abrirCategoria(g) } }
+        val adulto = !Kids.ativo()
+        return listOfNotNull<Linha>(
+            if (adulto) Opcao("Conta Saimo", { ContaTela.resumo() }) { ContaTela.abrir(this) { redesenhar() } } else null,
+            Opcao("Temas", { "Mudar o visual do Saimo" }) { br.com.saimo.tv.tema.TemasActivity.abrir(this) },
+            if (adulto) linha(MINHAS_LISTAS) else null,
+            linha(MAIS_AJUSTES),
+            if (adulto) categorias().firstOrNull { it.nome == PARENTAL }?.let { c ->
+                Opcao("Controle dos Pais", { "Proteger o conteúdo para crianças" }) { abrirCategoria(c) }
+            } else null,
+            linha(SOBRE),
+        )
+    }
+
+    private fun gruposDaTv(): List<Categoria> = listOf(
+        Categoria(MINHAS_LISTAS, "Adicionar lista, gerenciar e favoritar") { listasAVista().filterNot { it is Secao } },
+        Categoria(MAIS_AJUSTES, "Reprodução, legendas, aparência e conexão") {
+            categorias().filterNot { it.nome == PARENTAL || it.nome == getString(R.string.ajustes_sistema) }
+                .map { c -> Opcao(c.nome, { c.sobre }) { abrirCategoria(c) } } +
+                Opcao("Verificar conexão", { "Internet, servidor, DNS, bloqueios e velocidade" }) { VerificarConexao.abrir(this) }
+        },
+        Categoria(SOBRE, "Versão, informações e atualizações") {
+            listOf<Linha>(Opcao("Saimo TV ${BuildConfig.VERSION_NAME}", {
+                "MAC do aparelho: " + (Aparelho.mac() ?: "indisponível (ID ${Preferencias.idCurto(this).ifBlank { "—" }})")
+            }) {}) + sistema()
+        },
+    )
 
     private fun categorias(): List<Categoria> = listOfNotNull(
         Categoria(getString(R.string.ajustes_reproducao), "Versão, próximo episódio, qualidade e atraso", ::reproducao),
@@ -235,7 +281,7 @@ class AjustesActivity : TelaComMenu() {
         *(if (BuildConfig.LOJA) emptyArray() else arrayOf(Categoria("Addons e avisos", "Addons Stremio, Debrid e séries com episódio novo", ::conteudo))),
         Categoria(getString(R.string.ajustes_geral), "Perfis, abrir em, timer, celular e estatísticas", ::geral),
         Categoria(getString(R.string.ajustes_sistema), "Atualização, recarregar e dados de uso", ::sistema),
-        if (Kids.ativo()) null else Categoria("Controle parental", "Conteúdo adulto e senha", ::controleParental),
+        if (Kids.ativo()) null else Categoria(PARENTAL, "Conteúdo adulto e senha", ::controleParental),
     )
 
     private fun reproducao(): List<Linha> = listOf(
@@ -416,7 +462,8 @@ class AjustesActivity : TelaComMenu() {
     private fun redesenhar() {
         val antes = lista.focusedChild?.let { lista.getChildAdapterPosition(it) }
             ?.takeIf { it != RecyclerView.NO_POSITION } ?: posicaoEmFoco
-        adaptador.notifyDataSetChanged()
+        // Refaz as linhas: uma lista pode ter entrado ou saído.
+        adaptador.linhas = linhas()
         if (antes != RecyclerView.NO_POSITION) {
             lista.post { lista.findViewHolderForAdapterPosition(antes)?.itemView?.requestFocus() }
         }
@@ -446,6 +493,15 @@ class AjustesActivity : TelaComMenu() {
         }
     }
 
+    private fun icone(nome: String) = when (nome) {
+        "Conta Saimo" -> R.drawable.ic_pessoa
+        "Temas" -> R.drawable.ic_paleta
+        MINHAS_LISTAS -> R.drawable.ic_list
+        "Controle dos Pais" -> R.drawable.ic_lock
+        SOBRE -> R.drawable.ic_info
+        else -> R.drawable.ic_settings
+    }
+
     private inner class Adaptador : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         var linhas: List<Linha> = emptyList()
             set(v) { field = v; notifyDataSetChanged() }
@@ -459,7 +515,8 @@ class AjustesActivity : TelaComMenu() {
         override fun getItemViewType(position: Int) = if (linhas[position] is Secao) 0 else 1
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
-            val layout = if (viewType == 0) R.layout.item_ajuste_secao else R.layout.item_painel
+            val layout = if (viewType == 0) R.layout.item_ajuste_secao
+                else if (tv) R.layout.item_ajuste_cartao else R.layout.item_painel
             val vista = LayoutInflater.from(parent.context).inflate(layout, parent, false)
             return object : RecyclerView.ViewHolder(vista) {}
         }
@@ -473,7 +530,8 @@ class AjustesActivity : TelaComMenu() {
                         text = linha.valor(); visibility = View.VISIBLE
                     }
                     holder.itemView.setOnClickListener { linha.acao() }
-                    holder.itemView.foreground = if (linha.destaque) android.graphics.drawable.GradientDrawable().apply {
+                    holder.itemView.findViewById<android.widget.ImageView>(R.id.itemIcone)?.setImageResource(icone(linha.nome))
+                    holder.itemView.foreground = if (linha.destaque && !tv) android.graphics.drawable.GradientDrawable().apply {
                         setColor(0x00000000); setStroke(4, 0xFF2DD4BF.toInt()); cornerRadius = 16f
                     } else null
                     holder.itemView.setOnFocusChangeListener { _, tem ->

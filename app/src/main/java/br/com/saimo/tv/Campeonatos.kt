@@ -12,9 +12,11 @@ import java.util.TimeZone
 
 /** Os campeonatos da tela inicial, com jogos e tabela vindos da ESPN. */
 object Campeonatos {
-    data class Liga(val nome: String, val espn: String, val frase: String)
+    /** [arte]: logo que vem no app; 0 = o da ESPN. */
+    data class Liga(val nome: String, val espn: String, val frase: String, val arte: Int = 0)
 
     val LIGAS = listOf(
+        Liga("Brasileirão", "bra.1", "A maior competição do futebol brasileiro", R.drawable.liga_brasileirao),
         Liga("Libertadores", "conmebol.libertadores", "A maior competição de clubes da América do Sul"),
         Liga("Premier League", "eng.1", "Campeonato Inglês"),
         Liga("Ligue 1", "fra.1", "Campeonato Francês"),

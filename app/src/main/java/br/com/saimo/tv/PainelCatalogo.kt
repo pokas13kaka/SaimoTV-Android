@@ -92,24 +92,6 @@ object PainelCatalogo {
             corpo.addView(linha, -1, -2)
         }
 
-        // A tela antiga completa do On Demand continua acessível.
-        corpo.addView(LinearLayout(tela).apply {
-            tag = "catalogo"
-            addView(TextView(tela).apply {
-                text = "Catálogo completo  ›"
-                textSize = 15f
-                setTextColor(-1)
-                setPadding(px(16), px(8), px(16), px(8))
-                background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), forma(0x99282828.toInt(), -1, 2))
-                    addState(intArrayOf(), forma(0x33282828))
-                }
-                isFocusable = true
-                isClickable = true
-                setOnClickListener { MenuGlobal.ir(tela, Aba.ON_DEMAND, Aba.INICIO) }
-            })
-        }, -1, -2)
-
         // Cada cartão ganha a capa de um título da própria categoria.
         tela.lifecycleScope.launch(semDerrubar) {
             // Primeiro os destaques (rápidos): nenhum cartão fica só com o nome.

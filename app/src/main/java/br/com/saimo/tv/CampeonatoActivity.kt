@@ -64,7 +64,10 @@ class CampeonatoActivity : TelaComMenu() {
             if (liga != null) addView(logo, LinearLayout.LayoutParams(dp(72), dp(64)).apply { marginEnd = dp(20) })
             addView(titulos)
         })
-        liga?.let { l -> lifecycleScope.launch(semDerrubar) { Campeonatos.logo(l)?.let { logo.load(it) } } }
+        liga?.let { l ->
+            if (l.arte != 0) logo.setImageResource(l.arte)
+            else lifecycleScope.launch(semDerrubar) { Campeonatos.logo(l)?.let { logo.load(it) } }
+        }
         if (liga != null) {
             val barra = linha()
             listOf("Rodada atual", "Próximas rodadas", "Classificação").forEachIndexed { i, nome ->
