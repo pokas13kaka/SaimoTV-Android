@@ -1,5 +1,8 @@
 package br.com.saimo.tv
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.ensureActive
 import android.content.Context
 import androidx.media3.common.util.UnstableApi
 import kotlinx.coroutines.CoroutineScope
@@ -352,7 +355,11 @@ object Vod {
         return filtrada
     }
 
-    private suspend fun entradasBruto(context: Context): List<Entrada> = withContext(Dispatchers.IO) {
+    private val travaIndice = Mutex()
+
+    // Uma carga por vez: sem a trava, cada letra digitada durante o carregamento
+    // lia os ~50 mil títulos de novo e estourava a memória do TV Box.
+    private suspend fun entradasBruto(context: Context): List<Entrada> = indice ?: travaIndice.withLock { withContext(Dispatchers.IO) {
         indice?.let { return@withContext it }
         // Cada texto com a origem dele: o filtro Origem separa o acervo do Saimo
         // do de cada lista que a pessoa colocou.
@@ -371,7 +378,7 @@ object Vod {
         }
         indice = out
         out
-    }
+    } }
 
     /**
      * Procura no acervo inteiro, do mais parecido para o menos.
@@ -388,12 +395,14 @@ object Vod {
             val pedacos = alvo.split(' ').filter { it.isNotEmpty() }
             val pontos = ArrayList<Pair<Int, Entrada>>()
             for (entrada in entradas(context)) {
+                ensureActive() // letra nova: a busca antiga para na hora
                 val p = pontuar(entrada, alvo, pedacos)
                 if (p < Int.MAX_VALUE) pontos += p to entrada
             }
             if (pontos.size < 8 && alvo.length >= 4) {
                 val ja = pontos.mapTo(HashSet()) { it.second }
                 for (entrada in entradas(context)) {
+                    ensureActive()
                     if (entrada in ja) continue
                     val palavras = entrada.chave.split(' ')
                     if (pedacos.all { p -> palavras.any { quase(it, p) } }) pontos += 50 to entrada

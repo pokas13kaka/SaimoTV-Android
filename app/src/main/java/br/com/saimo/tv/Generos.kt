@@ -1,5 +1,7 @@
 package br.com.saimo.tv
 
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Mutex
 import android.content.Context
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -124,7 +126,9 @@ object Generos {
      * que está em disco entra na hora e o arquivo novo, quando chega, refaz os
      * mapas — a capa que faltava aparece sozinha na próxima rolagem.
      */
-    suspend fun carregar(context: Context) = withContext(Dispatchers.IO) {
+    private val travaCarga = Mutex()
+
+    suspend fun carregar(context: Context) = travaCarga.withLock { withContext(Dispatchers.IO) {
         contexto = context.applicationContext
         if (prontos) return@withContext
         val local = arquivoLocal(context)
@@ -136,7 +140,7 @@ object Generos {
         if (baixar(context)) runCatching { montar(Cofre.ler(local).lineSequence()) }
         // Sem acervo publicado: só as capas e grupos das listas do usuário.
         if (!prontos && MinhasListas.acervosAtivos().isNotEmpty()) runCatching { montar(emptySequence()) }
-    }
+    } }
 
     /** As capas e grupos das listas do usuário (AcervoLista), sem a linha `capa:`. */
     private fun linhasDasListas(): Sequence<String> = MinhasListas.acervosAtivos().asSequence().flatMap { pasta ->

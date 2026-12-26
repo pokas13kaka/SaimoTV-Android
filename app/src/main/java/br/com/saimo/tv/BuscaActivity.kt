@@ -374,7 +374,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         trabalho?.cancel()
         val termo = digitado.toString().trim()
         trabalho = lifecycleScope.launch(semDerrubar) {
-            if (!imediato) delay(280)
+            if (!imediato) delay(500)
             if (termo.isEmpty()) { mostrarInicio(); return@launch }
             val filas = mutableListOf<Inicio.Fila>()
 
@@ -386,7 +386,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
                 }
             }, Inicio.Tipo.LARGO)
 
-            val achados = if (termo.length >= 2) Vod.buscar(this@BuscaActivity, termo, 80) else emptyList()
+            val achados = if (termo.length >= 2) Vod.buscar(this@BuscaActivity, termo, 40) else emptyList()
             val filmes = achados.filter { !it.serie }
             val series = achados.filter { it.serie }
             if (filmes.isNotEmpty()) filas += Inicio.Fila(getString(R.string.vod_filmes), filmes.map { cartao(it) })
