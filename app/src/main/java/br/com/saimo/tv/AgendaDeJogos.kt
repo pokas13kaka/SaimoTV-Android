@@ -72,7 +72,7 @@ object AgendaDeJogos {
      * 1.1.1.1 demora a espera dele comia os 8 s do pedido: a agenda nunca
      * chegava e a tela ficava sem jogos, enquanto o Mac mostrava.
      */
-    private val clienteEventos by lazy {
+    internal val clienteEventos by lazy {
         val reserva = Playback.client.dns
         Playback.client.newBuilder()
             .dns(object : okhttp3.Dns {

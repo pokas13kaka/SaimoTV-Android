@@ -36,7 +36,7 @@ object Campeonatos {
     private val logos = java.util.concurrent.ConcurrentHashMap<String, String>()
 
     private fun json(url: String): JSONObject? = runCatching {
-        Playback.client.newCall(Request.Builder().url(url).header("User-Agent", Playback.DEFAULT_USER_AGENT).build())
+        AgendaDeJogos.clienteEventos.newCall(Request.Builder().url(url).header("User-Agent", Playback.DEFAULT_USER_AGENT).build())
             .execute().use { r -> if (r.isSuccessful) r.body?.string()?.let { JSONObject(it) } else null }
     }.getOrNull()
 
@@ -56,6 +56,8 @@ object Campeonatos {
         val agora = System.currentTimeMillis()
         val faixa = dia.format(Date(agora - 3 * DIA)) + "-" + dia.format(Date(agora + 45 * DIA))
         val raiz = json("$BASE/site/v2/sports/soccer/${liga.espn}/scoreboard?dates=$faixa&limit=200")
+            // Se a faixa de datas falhar, vale o placar do dia.
+            ?: json("$BASE/site/v2/sports/soccer/${liga.espn}/scoreboard")
             ?: return@withContext null
         val logo = logoDe(raiz.optJSONArray("leagues")?.optJSONObject(0))
         if (logo.isNotEmpty()) logos[liga.espn] = logo

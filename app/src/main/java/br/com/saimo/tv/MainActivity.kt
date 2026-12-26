@@ -2220,8 +2220,14 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             esconderDica.run()
             posicionarBanner()
         }
-        // Faixa que reaparece sozinha (troca de canal) não prende as setas.
-        if (banner.visibility != View.VISIBLE) { botoesDaFaixaAtivos = false; marcarNaFaixa(false) }
+        // Com a faixa na tela, mesmo a que aparece sozinha (troca de canal), as
+        // setas esquerda e direita escolhem os botões. Na multi tela não: lá
+        // elas trocam de metade.
+        if (banner.visibility != View.VISIBLE || !botoesDaFaixaAtivos) {
+            botoesDaFaixaAtivos = !multiTela
+            marcarNaFaixa(false)
+            if (multiTela) findViewById<View>(R.id.bannerServidores).isSelected = false
+        }
         findViewById<View>(R.id.bannerServidores).setOnClickListener { escolherFonte(current) }
         findViewById<View>(R.id.bannerGuia).setOnClickListener { openGuide() }
         updateBanner()
