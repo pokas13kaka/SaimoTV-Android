@@ -37,7 +37,7 @@ class CampeonatoActivity : TelaComMenu() {
     private var placar: Campeonatos.Placar? = null
     private var tabela: List<Campeonatos.Grupo> = emptyList()
     private var agenda: List<AgendaDeJogos.Jogo> = emptyList()
-    private var aba = 0
+    private var abaAtual = 0
     private lateinit var corpo: LinearLayout
     private val abas = mutableListOf<TextView>()
 
@@ -99,14 +99,14 @@ class CampeonatoActivity : TelaComMenu() {
                 placar = Campeonatos.placar(l)
                 agenda = daAgenda.await()
                 tabela = daTabela.await()
-                if (!isFinishing && !isDestroyed) trocarAba(aba)
-                abas.getOrNull(aba)?.requestFocus()
+                if (!isFinishing && !isDestroyed) trocarAba(abaAtual)
+                abas.getOrNull(abaAtual)?.requestFocus()
             }
         }
     }
 
     private fun trocarAba(qual: Int) {
-        aba = qual
+        abaAtual = qual
         abas.forEachIndexed { i, v -> v.isSelected = i == qual }
         corpo.removeAllViews()
         if (qual == 2) { mostrarTabela(); return }
