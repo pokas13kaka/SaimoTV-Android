@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ids só do layout da TV: o celular tem o seu layout, mas compila o mesmo código. -->
+<resources>
+    <item name="buscaInicio" type="id" />
+    <item name="buscaPainel" type="id" />
+    <item name="buscaRecomendados" type="id" />
+</resources>

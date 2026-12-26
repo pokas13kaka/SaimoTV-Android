@@ -313,6 +313,8 @@
     <string name="busca_atores">Atores</string>
     <string name="busca_nada">Nada encontrado para "%1$s".\nTente outro nome ou menos letras.</string>
     <string name="busca_comece">Digite o nome — os resultados aparecem enquanto você digita.</string>
+    <string name="busca_pesquisar">Pesquisar…</string>
+    <string name="busca_recomendados">Recomendados</string>
     <string name="busca_voz">Voz</string>
     <string name="busca_espaco">espaço</string>
     <string name="busca_apagar">Apagar</string>
