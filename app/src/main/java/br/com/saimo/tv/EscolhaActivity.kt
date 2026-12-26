@@ -44,6 +44,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private val itensDoMenu = mutableListOf<Pair<TextView, CharSequence>>()
     private var menuRecolhido = false
     private var animacaoMenu: android.animation.ValueAnimator? = null
+    private var sombraMenu: View? = null
     private var canaisDoPainel: List<Channel?> = emptyList()
     private var larguraDoCartao = 0
     private val relogioDoGuia = object : Runnable {
@@ -504,7 +505,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             lista.addView(TextView(this).apply {
                 tag = aba
                 text = nome
-                contentDescription = nome.ifEmpty { "Configurações" }
+                contentDescription = nome
                 itensDoMenu += this to nome
                 setTextColor(Color.WHITE)
                 setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, altura * 0.033f)
@@ -539,13 +540,13 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             item(Aba.APOIE, planos, R.drawable.ic_sacola) { ir(Aba.APOIE) }
         }
         item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
-        item(Aba.AJUSTES, "", R.drawable.ic_settings) { ir(Aba.AJUSTES) }
+        item(Aba.AJUSTES, "Configurações", R.drawable.ic_settings) { ir(Aba.AJUSTES) }
         lista.findViewWithTag<View>(Aba.EVENTOS)?.visibility =
             if (OnDemandFiltro.eventosVisiveis(this)) View.VISIBLE else View.GONE
         return ScrollView(this).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, MENU_ABERTO)
+            layoutParams = LinearLayout.LayoutParams(dp(MENU_ABERTO), LinearLayout.LayoutParams.MATCH_PARENT)
             addView(lista)
         }
     }
@@ -568,7 +569,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         painelCatalogo?.visibility = View.GONE
         desfocarFundo(false)
         marcarNoMenu(Aba.INICIO)
-        recolherMenu(false)
     }
 
     /** A tela inicial vira o fundo do Catálogo: borrada (Android 12+) ou só apagada. */
@@ -585,6 +585,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     private fun montarDestaque() {
         montarFundo()
+        sobreporMenu()
         // Sem relógio: o painel sobe para o lugar dele.
         findViewById<View>(R.id.homeRelogio).visibility = View.GONE
         (findViewById<View>(R.id.inicioCards).layoutParams as LinearLayout.LayoutParams).topMargin = dp(20)
@@ -604,34 +605,45 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             if (antigo == null || novo == null || antigo === novo) return@addOnGlobalFocusChangeListener
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
             val faixa = novo.parent as? View
-            if (faixa?.id == R.id.menuGlobalAbas) recolherMenu(false)
-            else if (faixa?.tag == "catalogo") recolherMenu(true)
-            else if (antigo.parent === faixa && (faixa?.id == R.id.homeFilmes || faixa?.id == R.id.homeHeroLista)) recolherMenu(true)
+            // Aberto só enquanto o controle está no menu.
+            recolherMenu(faixa?.id != R.id.menuGlobalAbas)
         }
+        recolherMenu(true)
         mostrarDestaque()
     }
 
-    /** Preto com um toque de azul-marinho e, à esquerda, o degradê do menu. */
+    /**
+     * O menu passa a flutuar sobre a tela: o conteúdo reserva só a faixa dos
+     * ícones e não muda de tamanho quando os nomes aparecem por cima dele.
+     */
+    private fun sobreporMenu() {
+        val menu = barraMenu ?: return
+        val pai = menu.parent as? LinearLayout ?: return
+        val moldura = pai.getChildAt(1) ?: return
+        pai.removeAllViews()
+        val sombra = View(this).apply {
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
+                0xFF000000.toInt(), 0xF2000000.toInt(), 0xCC000000.toInt(), 0x66000000, 0x00000000))
+            alpha = 0f
+        }
+        sombraMenu = sombra
+        val camadas = FrameLayout(this).apply {
+            addView(moldura, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(MENU_RECOLHIDO) })
+            // A sombra é só desenho: não recebe foco nem toque.
+            addView(sombra, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), -1))
+            addView(menu, FrameLayout.LayoutParams(dp(MENU_ABERTO), -1))
+        }
+        pai.addView(camadas, LinearLayout.LayoutParams(-1, -1))
+    }
+
+    /** Fundo preto da tela inicial. */
     private fun montarFundo() {
         (findViewById<View>(R.id.inicioConteudo).parent as View).background = null
-        // Passa da largura do menu e some aos poucos, sem linha de divisão.
-        val doMenu = View(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
-                0xFF050505.toInt(), 0xF00F0F0F.toInt(), 0xB3181818.toInt(), 0x4D181818, 0x00181818))
-        }
-        val fundo = FrameLayout(this).apply {
+        val fundo = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TL_BR,
                 intArrayOf(0xFF0B0B0B.toInt(), 0xFF050507.toInt(), 0xFF050507.toInt()))
-            addView(doMenu, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.4f).toInt(), -1))
         }
         findViewById<android.view.ViewGroup>(android.R.id.content).addView(fundo, 0, FrameLayout.LayoutParams(-1, -1))
-        // Acompanha o menu quando ele recolhe ou abre.
-        barraMenu?.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ ->
-            val largura = (v.width * 1.4f).toInt()
-            if (largura > 0 && doMenu.layoutParams.width != largura) {
-                doMenu.post { doMenu.layoutParams = doMenu.layoutParams.apply { width = largura } }
-            }
-        }
     }
 
     /** Vidro cinza-azulado com borda branca e cantos de 14dp. */
@@ -781,35 +793,19 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     private fun recolherMenu(recolher: Boolean) {
         if (recolher == menuRecolhido) return
         val menu = barraMenu ?: return
-        val pai = menu.parent as? LinearLayout ?: return
-        val conteudoAoLado = pai.getChildAt(1) ?: return
+        val sombra = sombraMenu ?: return
         menuRecolhido = recolher
         itensDoMenu.forEach { (v, nome) -> v.text = if (recolher) "" else nome }
-        val de = (menu.layoutParams as LinearLayout.LayoutParams).weight
         animacaoMenu?.cancel()
-        animacaoMenu = android.animation.ValueAnimator.ofFloat(de, if (recolher) MENU_RECOLHIDO else MENU_ABERTO).apply {
+        val de = menu.layoutParams.width
+        animacaoMenu = android.animation.ValueAnimator.ofInt(de, dp(if (recolher) MENU_RECOLHIDO else MENU_ABERTO)).apply {
             duration = 180
             addUpdateListener {
-                val peso = it.animatedValue as Float
-                (menu.layoutParams as LinearLayout.LayoutParams).weight = peso
-                (conteudoAoLado.layoutParams as LinearLayout.LayoutParams).weight = 1f - peso
-                pai.requestLayout()
+                menu.layoutParams = menu.layoutParams.apply { width = it.animatedValue as Int }
             }
             start()
         }
-        redimensionar(R.id.homeFilmes, if (recolher) 118 else 100, if (recolher) 172 else 146)
-        // Depois de crescer, o card em foco continua inteiro na tela.
-        handler.postDelayed({
-            currentFocus?.let { it.requestRectangleOnScreen(android.graphics.Rect(0, 0, it.width, it.height)) }
-        }, 220)
-    }
-
-    private fun redimensionar(faixa: Int, largura: Int, altura: Int) {
-        val linha = findViewById<LinearLayout>(faixa)
-        for (i in 0 until linha.childCount) {
-            val v = linha.getChildAt(i)
-            v.layoutParams = v.layoutParams.apply { width = dp(largura); height = dp(altura) }
-        }
+        sombra.animate().alpha(if (recolher) 0f else 1f).setDuration(180).start()
     }
 
     private suspend fun mostrarFilmes() {
@@ -844,7 +840,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     FichaActivity.abrir(this@EscolhaActivity, Alvo(item.titulo, item.serie, item.letra, item.ano))
                 }
             }
-            linha.addView(cartao, LinearLayout.LayoutParams(dp(if (menuRecolhido) 118 else 100), dp(if (menuRecolhido) 172 else 146)).apply { marginEnd = dp(10) })
+            linha.addView(cartao, LinearLayout.LayoutParams(dp(118), dp(172)).apply { marginEnd = dp(10) })
             if (item.capa.isNotEmpty()) capa.load(item.capa)
             else lifecycleScope.launch(semDerrubar) { Capas.capa(item.titulo, false)?.let { capa.load(it) } }
         }
@@ -927,8 +923,9 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             "tnt" to null,
         )
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
-        private const val MENU_ABERTO = 0.28f
-        private const val MENU_RECOLHIDO = 0.09f
+        /// Larguras do menu lateral, em dp: com os nomes e só com os ícones.
+        private const val MENU_ABERTO = 260
+        private const val MENU_RECOLHIDO = 68
         private val COR_FUNDO = 0xFF17181C.toInt()
 
         /** Volta à tela inicial, fechando o que estiver por cima dela. */
