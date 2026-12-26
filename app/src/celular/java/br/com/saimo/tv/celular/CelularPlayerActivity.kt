@@ -359,13 +359,11 @@ class CelularPlayerActivity : AppCompatActivity(), br.com.saimo.tv.Carro.PausaAo
 
     private fun escolherFonte() {
         val canal = canais.getOrNull(indice) ?: return
-        Painel.mostrar(this, getString(R.string.fontes_titulo, canal.name), canal.sources.mapIndexed { i, f ->
-            Painel.Item(f.nome ?: getString(R.string.fontes_item_amigavel, i + 1),
-                f.quality?.takeUnless { it.equals("Qualidade não informada", true) }, marcado = i == fonte) {
-                br.com.saimo.tv.FonteDoCanal.guardar(this, canal, i)
-                tocar(indice, i)
-            }
-        })
+        val nomes = canal.sources.mapIndexed { i, f -> f.nome ?: getString(R.string.fontes_item_amigavel, i + 1) }
+        br.com.saimo.tv.PainelServidores.mostrar(this, nomes, fonte) { i ->
+            br.com.saimo.tv.FonteDoCanal.guardar(this, canal, i)
+            tocar(indice, i)
+        }
     }
 
     private fun montarTela(): View {
