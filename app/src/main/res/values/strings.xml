@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Saimo TV</string>
+    <string name="app_name">NEXA</string>
     <string name="update_titulo">Versão %1$s disponível</string>
     <string name="update_atual">Você está na %1$s.</string>
     <string name="update_agora">Atualizar</string>
@@ -10,9 +10,9 @@
     <string name="update_instalando">Confirme a instalação na tela do sistema</string>
     <string name="update_falhou">Não deu para instalar a atualização. %1$s</string>
     <string name="update_permissao_titulo">Falta uma permissão</string>
-    <string name="update_permissao_texto">Para atualizar, a TV precisa deixar o Saimo TV instalar apps. Na próxima tela, ative a opção do Saimo TV e volte: a atualização será oferecida de novo.</string>
+    <string name="update_permissao_texto">Para atualizar, a TV precisa deixar o NEXA instalar apps. Na próxima tela, ative a opção do NEXA e volte: a atualização será oferecida de novo.</string>
     <string name="update_permissao_abrir">Abrir configurações</string>
-    <string name="update_permissao_sem_tela">Ative \"Fontes desconhecidas\" para o Saimo TV nas configurações da TV e abra o app de novo</string>
+    <string name="update_permissao_sem_tela">Ative \"Fontes desconhecidas\" para o NEXA nas configurações da TV e abra o app de novo</string>
     <string name="loading">Conectando…</string>
     <string name="loading_outra">Conectando por outro caminho…</string>
     <string name="loading_source">Ligando o canal… · fonte %1$d de %2$d</string>
@@ -205,7 +205,7 @@
         <item>Enorme</item>
     </string-array>
     <!-- Busca do sistema (Google TV). -->
-    <string name="busca_sistema_rotulo">Filmes e séries do Saimo TV</string>
+    <string name="busca_sistema_rotulo">Filmes e séries do NEXA</string>
     <string name="lembrete_titulo">Começando agora: %1$s</string>
     <string name="lembrete_sub">no canal %1$s</string>
     <string name="lembrete_assistir">Ir para %1$s</string>
@@ -214,7 +214,7 @@
     <string name="lembrete_marcado">Cancelar aviso</string>
     <string name="update_discreto">Versão %1$s disponível · atualize em Ajustes</string>
     <string name="ajustes">Ajustes</string>
-    <string name="ajustes_sobre">Saimo TV %1$s\nMAC do aparelho: %2$s\n\nInforme este MAC ao pedir ajuda.</string>
+    <string name="ajustes_sobre">NEXA %1$s\nMAC do aparelho: %2$s\n\nInforme este MAC ao pedir ajuda.</string>
     <string name="ajustes_ligado">Ligado</string>
     <string name="ajustes_desligado">Desligado</string>
     <string name="ajustes_reproducao">Reprodução</string>
@@ -257,11 +257,11 @@
     <string name="menu_ajustes">Ajustes</string>
     <string name="menu_perfil">Perfil</string>
     <string name="menu_apoie">Apoie</string>
-    <string name="doacao_tag">Comunidade Saimo TV</string>
-    <string name="doacao_titulo">Ajude a manter o Saimo TV %1$s</string>
+    <string name="doacao_tag">Comunidade NEXA</string>
+    <string name="doacao_titulo">Ajude a manter o NEXA %1$s</string>
     <string name="doacao_titulo_destaque" formatted="false">100% gratuito</string>
     <string name="doacao_sub">Sem anúncios e sem mensalidade.</string>
-    <string name="doacao_historia">O Saimo TV é um player: ele toca as listas e os links que você mesmo adiciona. O app não traz nenhum canal, filme ou série dentro; o que você assiste vem das suas próprias listas. O desenvolvimento e as atualizações do app e do site custam dinheiro todo mês. Quem puder ajudar com qualquer valor faz uma diferença enorme para o Saimo TV continuar gratuito e sem anúncios. Agora o Pix é direto: o valor vai direto para o desenvolvedor, Gabriel Saimo Ferreira, sem intermediário. Aponte a câmera do celular para o QR code ou copie o código Pix e cole no app do seu banco.</string>
+    <string name="doacao_historia">O NEXA é um player: ele toca as listas e os links que você mesmo adiciona. O app não traz nenhum canal, filme ou série dentro; o que você assiste vem das suas próprias listas. O desenvolvimento e as atualizações do app e do site custam dinheiro todo mês. Quem puder ajudar com qualquer valor faz uma diferença enorme para o NEXA continuar gratuito e sem anúncios. Agora o Pix é direto: o valor vai direto para o desenvolvedor, Gabriel Saimo Ferreira, sem intermediário. Aponte a câmera do celular para o QR code ou copie o código Pix e cole no app do seu banco.</string>
     <string name="doacao_v1_titulo">Zero anúncios</string>
     <string name="doacao_v1_texto">Nada interrompendo o que você usa</string>
     <string name="doacao_v2_titulo">Atualizações constantes</string>
@@ -319,7 +319,7 @@
     <string name="ficha_relacionados">Relacionados</string>
     <string name="ficha_tambem">Também pode gostar</string>
     <string name="ficha_ver_todos">Ver todos →</string>
-    <string name="ajustes_frase">Personalize sua experiência no Saimo TV</string>
+    <string name="ajustes_frase">Personalize sua experiência no NEXA</string>
     <string name="busca_voz">Voz</string>
     <string name="busca_espaco">espaço</string>
     <string name="busca_apagar">Apagar</string>
