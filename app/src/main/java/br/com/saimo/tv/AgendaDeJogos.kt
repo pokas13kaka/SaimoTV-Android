@@ -262,7 +262,7 @@ object AgendaDeJogos {
      * de sigla são tiradas: tirar "pa" ou "ma" de dentro do nome, como antes,
      * fazia "Palmeiras" virar "lmeiras" e casava times errados.
      */
-    private fun mesmoTime(a: String, b: String): Boolean {
+    internal fun mesmoTime(a: String, b: String): Boolean {
         val x = chaveTime(a); val y = chaveTime(b)
         if (x.isEmpty() || y.isEmpty()) return false
         return x == y || (x.length >= 4 && y.contains(x)) || (y.length >= 4 && x.contains(y))

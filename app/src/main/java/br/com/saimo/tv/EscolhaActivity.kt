@@ -610,6 +610,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         recolherMenu(true)
         mostrarDestaque()
+        montarLigas()
     }
 
     /**
@@ -806,6 +807,47 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             start()
         }
         sombra.animate().alpha(if (recolher) 0f else 1f).setDuration(180).start()
+    }
+
+    /** Os círculos dos campeonatos, com o nome embaixo; o último junta os demais. */
+    private fun montarLigas() {
+        val linha = findViewById<LinearLayout>(R.id.homeLigas)
+        linha.removeAllViews()
+        for (liga in List<Campeonatos.Liga?>(Campeonatos.LIGAS.size + 1) { Campeonatos.LIGAS.getOrNull(it) }) {
+            val nome = liga?.nome ?: "Outros"
+            val logo = ImageView(this).apply {
+                setPadding(dp(14), dp(14), dp(14), dp(14))
+                if (liga == null) setImageResource(R.drawable.ic_football)
+            }
+            fun circulo(borda: Int, largura: Int) = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xFF0E0E10.toInt())
+                setStroke(dp(largura), borda)
+            }
+            val bola = FrameLayout(this).apply {
+                background = StateListDrawable().apply {
+                    addState(intArrayOf(android.R.attr.state_focused), circulo(0xFFFFFFFF.toInt(), 3))
+                    addState(intArrayOf(), circulo(0x55FFFFFF, 1))
+                }
+                isDuplicateParentStateEnabled = true
+                addView(logo, FrameLayout.LayoutParams(-1, -1))
+            }
+            linha.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER_HORIZONTAL
+                contentDescription = nome
+                isFocusable = true
+                isClickable = true
+                addView(bola, LinearLayout.LayoutParams(dp(76), dp(76)))
+                addView(texto(nome, 11f).apply { maxLines = 1 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+                setOnFocusChangeListener { v, foco ->
+                    val escala = if (foco) 1.08f else 1f
+                    v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
+                }
+                setOnClickListener { CampeonatoActivity.abrir(this@EscolhaActivity, liga) }
+            }, LinearLayout.LayoutParams(dp(92), -2).apply { marginEnd = dp(8) })
+            if (liga != null) lifecycleScope.launch(semDerrubar) { Campeonatos.logo(liga)?.let { logo.load(it) } }
+        }
     }
 
     private suspend fun mostrarFilmes() {
