@@ -2,483 +2,253 @@ package br.com.saimo.tv
 
 import android.app.Activity
 import android.content.Intent
-import android.os.Bundle
-import android.widget.Toast
-import android.os.Handler
-import android.os.Looper
-import android.view.LayoutInflater
-import android.view.View
-import android.view.ViewGroup
-import android.widget.ImageView
-import android.widget.ProgressBar
-import android.widget.TextView
-import androidx.appcompat.app.AppCompatActivity
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.os.*
+import android.view.*
+import android.widget.*
 import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.*
+import coil.dispose
+import coil.load
 import kotlinx.coroutines.launch
-import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
-import coil3.dispose
-import coil3.load
 import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import java.util.*
 
-/**
- * The full guide.
- *
- * The macOS build draws a channels-by-time grid, which works with a pointer.
- * On a television, moving a cursor around two axes with a D-pad is slow, so the
- * same information is split: channels on the left, and the focused channel's
- * schedule on the right. Left and right move between the two, up and down move
- * within, and OK on a channel tunes to it.
- */
+/** Guia em grade: canais à esquerda, horários no topo, botões coloridos filtram. */
 @androidx.media3.common.util.UnstableApi
 class GuideActivity : TelaComMenu() {
-
     override val aba = Aba.AO_VIVO
 
+    private var todos: List<Channel> = emptyList()
+    private var lista: List<Channel> = emptyList()
+    private var numeros: Map<String, Int> = emptyMap()
+    private var secao: String? = null
+    private var sub: String? = null
+    private var linha = 0
+    private var inicio = 0L
+    private var noBotao = false
+    private var opcao = 0
 
-    private lateinit var channelList: RecyclerView
-    private lateinit var programmeList: RecyclerView
-    private lateinit var info: TextView
-    private lateinit var clockLabel: TextView
-    private lateinit var ficha: View
-    private lateinit var fichaCapa: ImageView
-    private lateinit var fichaCanal: TextView
-    private lateinit var fichaTitulo: TextView
-    private lateinit var fichaHorario: TextView
-    private lateinit var fichaProgresso: ProgressBar
-    private lateinit var fichaDetalhe: TextView
-    private lateinit var fichaSinopse: TextView
-    private lateinit var fichaElenco: TextView
-    private lateinit var fichaAssistir: TextView
-    private lateinit var fichaFechar: TextView
-
+    private val meiaHora = 30 * 60_000L
+    private val janela = 4 * meiaHora
     private val handler = Handler(Looper.getMainLooper())
-    private val clock = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
+    private val br = Locale("pt", "BR")
+    private val hora = SimpleDateFormat("HH:mm", br)
+    private val data = SimpleDateFormat("HH:mm:ss, EEE dd/MM/yyyy", br)
+    private lateinit var relogio: TextView
+    private lateinit var botao: TextView
+    private lateinit var horarios: LinearLayout
+    private lateinit var grade: RecyclerView
+    private lateinit var menu: LinearLayout
 
-    private var channels: List<Channel> = emptyList()
-    private val programmes = ProgrammeAdapter()
-    private var focused = 0
-    private var shown = -1
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun caixa(cor: String, borda: Boolean = false) = GradientDrawable().apply {
+        setColor(Color.parseColor(cor)); cornerRadius = dp(6).toFloat()
+        if (borda) setStroke(dp(2), Color.parseColor("#E50914"))
+    }
+    private fun texto(t: String, tam: Float = 14f) = TextView(this).apply {
+        text = t; textSize = tam; setTextColor(Color.WHITE); maxLines = 2
+        gravity = Gravity.CENTER_VERTICAL; setPadding(dp(10), 0, dp(10), 0)
+    }
+    private fun larg(w: Int, h: Int = -1, peso: Float = 0f) = LinearLayout.LayoutParams(w, h, peso)
 
-    /// A grade do canal focado entra um instante depois do foco, não no meio
-    /// dele. O foco muda por dentro da passada de layout de uma RecyclerView
-    /// (a da grade perde a linha focada e o sistema devolve o foco à coluna de
-    /// canais), e trocar o adapter ali é IllegalStateException — era o que
-    /// fechava o app ao correr o direcional pela programação. De quebra,
-    /// segurar a seta por 300 canais deixa de remontar a grade 300 vezes.
-    private val mostrarFocado = Runnable { show(focused) }
-
-    /// O relógio e a linha "no ar" precisam acompanhar a passagem do tempo; sem
-    /// isto a grade mostra o programa que já acabou enquanto ela fica aberta.
     private val tick = object : Runnable {
         override fun run() {
-            clockLabel.text = clock.format(Date())
-            // O guia pode continuar chegando com a tela aberta; se a grade do
-            // canal focado mudou de tamanho, é dado novo e vale remontar.
-            val schedule = channels.getOrNull(focused)?.let { depois(it.name) }
-            if (schedule != null && schedule.size != shown) show(focused)
-            else if (Epg.tick() && !programmeList.isComputingLayout) programmes.refresh()
-            info.text = textoDeInfo()
-            handler.postDelayed(this, 20_000)
+            relogio.text = data.format(Date())
+            val agora = System.currentTimeMillis()
+            if (agora / 1000 % 60 == 0L) grade.adapter?.notifyDataSetChanged()
+            handler.postDelayed(this, 1000)
         }
     }
-
-    /// Sem guia.txt (nem guia em disco) não há fonte: diz o que fazer em vez de "0 de N".
-    private fun textoDeInfo() =
-        if (Epg.channelsWithGuide == 0 && GuiaTabelas.atual.vazio) getString(R.string.vazio_guia)
-        else getString(R.string.guide_info, Epg.channelsWithGuide, Remote.channels.size)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        // Sem canal nenhum não há guia para mostrar (o Ao vivo nem abre).
-        if (MinhasListas.canaisDaTela().isEmpty()) {
-            setResult(Activity.RESULT_CANCELED)
-            finish()
-            return
+        todos = FiltroDeLista.aplicar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
+        if (todos.isEmpty()) { finish(); return }
+        numeros = Categorias.ordenarFixo(todos).mapIndexed { i, c -> c.name to i + 1 }.toMap()
+        lista = todos
+        linha = todos.indexOfFirst { it.name == intent.getStringExtra(EXTRA_CHANNEL) }.coerceAtLeast(0)
+        inicio = System.currentTimeMillis() / meiaHora * meiaHora
+
+        val tela = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.BLACK) }
+        val topo = LinearLayout(this)
+        relogio = texto("")
+        topo.addView(texto("📺  Guia de Programação", 20f), larg(0, -1, 1f))
+        topo.addView(relogio, larg(-2))
+        tela.addView(topo, larg(-1, dp(52)))
+        val regua = LinearLayout(this)
+        botao = texto("Categoria  ▾").apply { setOnClickListener { abrirMenu() } }
+        horarios = LinearLayout(this)
+        regua.addView(botao, larg(dp(220), dp(36)))
+        regua.addView(horarios, larg(0, -1, 1f))
+        tela.addView(regua, larg(-1, dp(40)))
+        grade = RecyclerView(this).apply {
+            layoutManager = LinearLayoutManager(context); adapter = Linhas(); itemAnimator = null; isFocusable = false
+            descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         }
-        setContentView(R.layout.activity_guide)
-        // Tela limpa: sem o menu do topo (VOLTAR retorna ao canal).
+        tela.addView(grade, larg(-1, 0, 1f))
+        val legenda = LinearLayout(this)
+        listOf("#E50914" to "Filmes", "#FFC107" to "Séries", "#1565C0" to "Variedades", "#2EAD33" to "Esportes").forEach { (cor, nome) ->
+            val item = texto("").apply {
+                text = android.text.SpannableString("▬  $nome").apply { setSpan(android.text.style.ForegroundColorSpan(Color.parseColor(cor)), 0, 1, 0) }
+                setOnClickListener { filtrar(nome, null) }
+            }
+            legenda.addView(item, larg(0, -1, 1f))
+        }
+        tela.addView(legenda, larg(-1, dp(44)))
+
+        menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; background = caixa("#F00B0B0D", true)
+            setPadding(dp(8), dp(8), dp(8), dp(8)); visibility = View.GONE
+        }
+        setContentView(FrameLayout(this).apply {
+            addView(tela)
+            addView(menu, FrameLayout.LayoutParams(dp(260), -2, Gravity.CENTER))
+        })
         barraMenu?.visibility = View.GONE
-
-        channelList = findViewById(R.id.guideChannels)
-        programmeList = findViewById(R.id.guideProgrammes)
-        info = findViewById(R.id.guideInfo)
-        clockLabel = findViewById(R.id.guideClock)
-
-        // A mesma lista e a mesma numeração do Ao vivo: sem os canais que o
-        // painel desligou, e com o número fixo de cada canal. Antes a grade
-        // numerava pela posição e o UFC Fight Pass era 328 num e 340 no outro.
-        channels = FiltroDeLista.aplicar(this, FontesDesativadas.peneirarCanais(Categorias.ordenar(MinhasListas.canaisDaTela())))
-        val numeros = Categorias.ordenarFixo(channels).mapIndexed { i, c -> c.name to i + 1 }.toMap()
-        val startAt = intent.getStringExtra(EXTRA_CHANNEL)
-            ?.let { name -> channels.indexOfFirst { it.name == name } }
-            ?.takeIf { it >= 0 } ?: 0
-
-        val adapter = ChannelStripAdapter(
-            channels,
-            numeros,
-            onFocus = {
-                focused = it
-                handler.removeCallbacks(mostrarFocado)
-                handler.postDelayed(mostrarFocado, 120)
-            },
-            onPick = {
-                // Nos óculos não há foco que ande pela lista: o primeiro toque
-                // num canal mostra a programação dele (o que o foco faz no TV
-                // Box), e o segundo toque sintoniza.
-                // No celular é o mesmo: tocar mostra a programação embaixo, tocar de novo assiste.
-                val celular = BuildConfig.FLAVOR == "celular"
-                if ((Vr.ativo || celular) && it != focused) {
-                    focused = it
-                    handler.removeCallbacks(mostrarFocado)
-                    handler.post(mostrarFocado)
-                    if (!celular) android.widget.Toast.makeText(this, R.string.vr_ver_programacao, android.widget.Toast.LENGTH_SHORT).show()
-                    else guiaMarcarNoCelular(it)
-                } else tune(it)
-            })
-        // OK sobre um programa abre a ficha dele. Trocar de canal por engano
-        // faz perder o lugar na grade, e quem parou num horário quer saber o
-        // que é aquilo — sintonizar continua a um botão de distância.
-        programmes.onPick = { programa -> abrirFicha(programa) }
-
-        ficha = findViewById(R.id.guideFicha)
-        fichaCapa = findViewById(R.id.fichaCapa)
-        fichaCanal = findViewById(R.id.fichaCanal)
-        fichaTitulo = findViewById(R.id.fichaTitulo)
-        fichaHorario = findViewById(R.id.fichaHorario)
-        fichaProgresso = findViewById(R.id.fichaProgresso)
-        fichaDetalhe = findViewById(R.id.fichaDetalhe)
-        fichaSinopse = findViewById(R.id.fichaSinopse)
-        fichaElenco = findViewById(R.id.fichaElenco)
-        fichaAssistir = findViewById(R.id.fichaAssistir)
-        fichaFechar = findViewById(R.id.fichaFechar)
-        fichaAssistir.setOnClickListener { tune(focused) }
-        fichaFechar.setOnClickListener { fecharFicha() }
-
-        channelList.layoutManager = LinearLayoutManager(this)
-        channelList.adapter = adapter
-        channelList.setHasFixedSize(true)
-        programmeList.layoutManager = LinearLayoutManager(this)
-        programmeList.adapter = programmes
-        programmeList.setHasFixedSize(true)
-        // Atualizar o "no ar" a cada 20 s não deve piscar as linhas.
-        for (lista in listOf(channelList, programmeList)) {
-            (lista.itemAnimator as? androidx.recyclerview.widget.SimpleItemAnimator)?.supportsChangeAnimations = false
-        }
-
-        info.text = textoDeInfo()
-        clockLabel.text = clock.format(Date())
-        show(startAt)
-
-        // Opening centred on what is being watched: with dozens of rows, landing
-        // at the top means hunting for your own channel every time.
-        focused = startAt
-        channelList.post { focusRow(startAt) }
+        atualizar()
+        lifecycleScope.launch(semDerrubar) { if (Epg.channelsWithGuide == 0 && Epg.carregarCache(this@GuideActivity)) atualizar() }
     }
 
-    /**
-     * Scrolls to a row and focuses it, retrying until the holder exists.
-     *
-     * A scroll only finishes on the next layout pass, so asking for the holder
-     * straight away finds nothing — and the screen would open with nothing
-     * focused, which on a television means a remote that does nothing at all.
-     */
-    private fun focusRow(index: Int, attempts: Int = 8) {
-        (channelList.layoutManager as LinearLayoutManager)
-            .scrollToPositionWithOffset(index, channelList.height / 3)
-        channelList.post {
-            if (channelList.findViewHolderForAdapterPosition(index)?.itemView?.requestFocus() == true) return@post
-            if (attempts > 0) focusRow(index, attempts - 1)
-            else channelList.getChildAt(0)?.requestFocus()
-        }
+    override fun onStart() { super.onStart(); if (::relogio.isInitialized) handler.post(tick) }
+    override fun onStop() { super.onStop(); handler.removeCallbacks(tick) }
+
+    private fun atualizar() {
+        botao.background = caixa(if (noBotao) "#8B0000" else "#111113", true)
+        horarios.removeAllViews()
+        for (i in 0 until 4) horarios.addView(texto(hora.format(Date(inicio + i * meiaHora))), larg(0, -1, 1f))
+        grade.adapter?.notifyDataSetChanged()
+        grade.scrollToPosition(linha)
     }
 
-    private fun tune(index: Int) {
-        val channel = channels.getOrNull(index) ?: return
-        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_CHANNEL, channel.name))
-        finish()
+    private fun opcoes() = when (secao) {
+        "Esportes" -> listOf("Tradicionais", "Premiere", "Streaming", "Lutas")
+        null -> emptyList()
+        else -> listOf("Canais 24 horas")
     }
 
-    /** Rede de segurança: se nada ficou focado, o controle não pode morrer. */
-    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
-        if (keyCode == android.view.KeyEvent.KEYCODE_BACK &&
-            ficha.visibility == View.VISIBLE) {
-            fecharFicha()
-            return true
-        }
-        if (currentFocus == null) {
-            focusRow(focused)
-            return true
-        }
-        // Canal sem guia: à direita não há grade para onde ir. Sem isto a
-        // busca de foco do sistema achava o menu do topo e o foco saía da
-        // lista; antes, pior, entrava numa grade vazia e ficava preso.
-        if (keyCode == android.view.KeyEvent.KEYCODE_DPAD_RIGHT && channelList.hasFocus() && shown == 0) {
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
-    }
-
-    /**
-     * A ficha do programa escolhido.
-     *
-     * O guia traz o que traz: fora do que está no ar, a maioria dos programas
-     * não tem sinopse em fonte nenhuma. Então a ficha mostra o que existe —
-     * canal, título, horário, duração, categoria, temporada e episódio — em vez
-     * de fingir um campo vazio.
-     */
-    /** Celular: a linha tocada fica marcada (o foco do controle não existe no toque). */
-    private fun guiaMarcarNoCelular(pos: Int) {
-        val lista = findViewById<RecyclerView>(R.id.guideChannels) ?: return
-        for (i in 0 until lista.childCount) {
-            val v = lista.getChildAt(i)
-            v.isActivated = lista.getChildAdapterPosition(v) == pos
-            v.alpha = if (v.isActivated) 1f else 0.75f
-        }
-        Toast.makeText(this, R.string.guia_tocar_de_novo, Toast.LENGTH_SHORT).show()
-    }
-
-    private fun abrirFicha(programa: Programme) {
-        val canal = channels.getOrNull(focused)
-        fichaCanal.text = canal?.name.orEmpty()
-        fichaTitulo.text = programa.title
-        val minutos = ((programa.stop - programa.start) / 60000).toInt()
-        fichaHorario.text = getString(R.string.ficha_horario,
-            clock.format(Date(programa.start)), clock.format(Date(programa.stop)), minutos)
-
-        val agora = System.currentTimeMillis()
-        val noAr = programa.isOnAir(agora)
-        fichaProgresso.visibility = if (noAr) View.VISIBLE else View.GONE
-        if (noAr) fichaProgresso.progress = (programa.progress(agora) * 1000).toInt()
-
-        fichaDetalhe.text = listOfNotNull(
-            programa.shortDetail,
-            if (noAr) getString(R.string.ficha_agora, ((programa.stop - agora) / 60000).toInt())
-            else null).joinToString(" · ")
-        fichaDetalhe.visibility =
-            if (fichaDetalhe.text.isNullOrBlank()) View.GONE else View.VISIBLE
-
-        fichaSinopse.text = programa.description.orEmpty()
-        fichaSinopse.visibility =
-            if (programa.description.isNullOrBlank()) View.GONE else View.VISIBLE
-        fichaElenco.text = if (programa.cast.isEmpty()) ""
-                           else getString(R.string.ficha_elenco, programa.cast.joinToString(", "))
-        fichaElenco.visibility = if (programa.cast.isEmpty()) View.GONE else View.VISIBLE
-
-        if (programa.poster != null) {
-            fichaCapa.visibility = View.VISIBLE
-            fichaCapa.load(programa.poster)
-        } else {
-            fichaCapa.visibility = View.GONE
-        }
-
-        ficha.visibility = View.VISIBLE
-        // Programa que ainda vai começar: "me avise". Na hora, um painel
-        // aparece por cima do que estiver na tela, e um OK leva ao canal.
-        val lembrar = findViewById<TextView>(R.id.fichaLembrar)
-        if (!noAr && programa.start > agora && canal != null) {
-            val lembrete = Lembretes.Lembrete(canal.name, programa.title, programa.start)
-            fun pintar() {
-                val marcado = Lembretes.tem(canal.name, programa.start)
-                lembrar.text = getString(if (marcado) R.string.lembrete_marcado else R.string.lembrete_marcar)
-                Icones.inicio(lembrar, if (marcado) R.drawable.ic_bell_off else R.drawable.ic_bell)
-            }
-            pintar()
-            lembrar.visibility = View.VISIBLE
-            lembrar.setOnClickListener { Lembretes.alternar(lembrete); pintar(); programmes.refresh() }
-        } else {
-            lembrar.visibility = View.GONE
-        }
-        fichaAssistir.post { fichaAssistir.requestFocus() }
-    }
-
-    private fun fecharFicha() {
-        ficha.visibility = View.GONE
-        programmeList.post { programmeList.requestFocus() }
-    }
-
-    private fun show(index: Int) {
-        // Rede de segurança para qualquer outro caminho que chegue aqui dentro
-        // de um layout: tenta de novo logo depois, fora dele.
-        if (programmeList.isComputingLayout) {
-            programmeList.post { show(index) }
-            return
-        }
-        val channel = channels.getOrNull(index) ?: return
-        val schedule = depois(channel.name)
-        shown = schedule.size
-        programmes.submit(schedule)
-        // Grade vazia não recebe foco: a seta para a direita levava o foco a
-        // uma lista sem nada, de onde nem cima nem baixo saíam.
-        programmeList.isFocusable = schedule.isNotEmpty()
-        programmeList.descendantFocusability =
-            if (schedule.isEmpty()) ViewGroup.FOCUS_BLOCK_DESCENDANTS else ViewGroup.FOCUS_AFTER_DESCENDANTS
-        programmeList.post {
-            (programmeList.layoutManager as LinearLayoutManager).scrollToPositionWithOffset(0, 0)
-        }
-    }
-
-    /** A coluna da direita é o que vem depois; o que está no ar fica na esquerda. */
-    private fun depois(canal: String): List<Programme> {
-        val agora = System.currentTimeMillis()
-        return Epg.schedule(canal).filter { it.start > agora }
-    }
-
-    override fun onStop() {
-        super.onStop()
-        handler.removeCallbacks(tick)
-    }
-
-    override fun onStart() {
-        super.onStart()
-        handler.removeCallbacks(tick)
-        handler.postDelayed(tick, 20_000)
-        // Com o app em segundo plano o guia pode ter saído da memória: volta do
-        // disco, e a grade e a coluna de canais se refazem.
-        if (Epg.channelsWithGuide == 0) {
-            lifecycleScope.launch(semDerrubar) {
-                if (Epg.carregarCache(this@GuideActivity)) {
-                    (channelList.adapter as? ChannelStripAdapter)?.refresh()
-                    show(focused)
-                }
+    private fun filtrar(novaSecao: String?, novaSub: String?) {
+        val nova = todos.filter { c ->
+            val cat = Categorias.de(c)
+            val grupos = ListaNexa.gruposDe(c.name)
+            val h24 = c.name.startsWith("24H", true) || cat == "24 Horas"
+            when {
+                novaSecao == null -> true
+                novaSub == "Canais 24 horas" -> h24 && (cat.contains(novaSecao, true) || (cat == "24 Horas" && novaSecao != "Variedades"))
+                novaSecao == "Esportes" -> if (novaSub == null) grupos.any { it in ListaNexa.ESPORTES } else novaSub in grupos
+                else -> novaSecao in grupos
             }
         }
+        if (nova.isEmpty()) { Toast.makeText(this, "Nenhum canal nesta categoria", Toast.LENGTH_SHORT).show(); return }
+        secao = novaSecao; sub = novaSub; lista = nova; linha = 0; noBotao = false
+        menu.visibility = View.GONE
+        atualizar()
     }
 
-    override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
-        super.onDestroy()
+    private fun abrirMenu() {
+        if (opcoes().isEmpty()) { Toast.makeText(this, "Escolha antes uma cor", Toast.LENGTH_SHORT).show(); return }
+        opcao = 0; pintarMenu()
+        menu.alpha = 0f; menu.translationY = -dp(12).toFloat(); menu.visibility = View.VISIBLE
+        menu.animate().alpha(1f).translationY(0f).setDuration(150).withEndAction(null).start()
     }
 
-    companion object {
-        const val EXTRA_CHANNEL = "channel"
-    }
-}
-
-/// Marca de atualização parcial da coluna de canais: só o programa no ar mudou.
-private val SO_O_PROGRAMA = Any()
-
-/** Channel column of the guide. */
-private class ChannelStripAdapter(
-    private val items: List<Channel>,
-    private val numeros: Map<String, Int>,
-    private val onFocus: (Int) -> Unit,
-    private val onPick: (Int) -> Unit,
-) : RecyclerView.Adapter<ChannelStripAdapter.Holder>() {
-
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
-        val number: TextView = view.findViewById(R.id.number)
-        val logo: ImageView = view.findViewById(R.id.logo)
-        val name: TextView = view.findViewById(R.id.name)
-        val programme: TextView = view.findViewById(R.id.programme)
-        val progress: ProgressBar = view.findViewById(R.id.rowProgress)
-        val star: TextView = view.findViewById(R.id.star)
-        val secao: TextView = view.findViewById(R.id.secao)
-        var loaded: String? = null
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_guide_channel, parent, false))
-
-    /** Só o programa no ar de cada linha, quando o guia chega de volta. */
-    fun refresh() = notifyItemRangeChanged(0, items.size, SO_O_PROGRAMA)
-
-    override fun onBindViewHolder(holder: Holder, position: Int, payloads: MutableList<Any>) {
-        if (payloads.isNotEmpty() && payloads.all { it === SO_O_PROGRAMA }) mostrarNoAr(holder, items[position])
-        else onBindViewHolder(holder, position)
-    }
-
-    private fun mostrarNoAr(holder: Holder, channel: Channel) {
-        val onAir = Epg.nowNext(channel.name, System.currentTimeMillis())?.first
-        holder.name.text = onAir?.title ?: channel.name
-        holder.programme.text = onAir?.let {
-            SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(it.start))
-        } ?: channel.name
-        holder.programme.visibility = View.VISIBLE
-        holder.progress.visibility = View.GONE
-    }
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val channel = items[position]
-        holder.number.text = numeros[channel.name]?.toString().orEmpty()
-        holder.star.visibility =
-            if (Favorites.contains(channel.name)) View.VISIBLE else View.GONE
-        holder.secao.visibility = View.GONE
-
-        mostrarNoAr(holder, channel)
-
-        if (holder.loaded != channel.logo) {
-            holder.loaded = channel.logo
-            if (channel.logo != null) holder.logo.load(channel.logo)
-            else { holder.logo.dispose(); holder.logo.setImageDrawable(null) }
-        }
-
-        // A posição do momento do foco, não a do bind: a linha pode ter sido
-        // reaproveitada desde então.
-        holder.itemView.setOnFocusChangeListener { _, hasFocus ->
-            val atual = holder.bindingAdapterPosition
-            if (hasFocus && atual != RecyclerView.NO_POSITION) onFocus(atual)
-        }
-        holder.itemView.setOnClickListener {
-            val atual = holder.bindingAdapterPosition
-            if (atual != RecyclerView.NO_POSITION) onPick(atual)
+    private fun pintarMenu() {
+        menu.removeAllViews()
+        val icones = if (secao == "Esportes") listOf("🎬", "📺", "★", "🏆") else listOf("◷")
+        opcoes().forEachIndexed { i, nome ->
+            menu.addView(texto("${icones[i]}   $nome", 16f).apply {
+                if (i == opcao) background = caixa("#B00710")
+                setOnClickListener { filtrar(secao, nome) }
+            }, larg(-1, dp(48)))
         }
     }
 
-    override fun getItemCount() = items.size
-}
+    private fun fecharMenu() { menu.animate().alpha(0f).setDuration(120).withEndAction { menu.visibility = View.GONE }.start() }
 
-/** Schedule of the focused channel. */
-private class ProgrammeAdapter : RecyclerView.Adapter<ProgrammeAdapter.Holder>() {
-
-    private var items: List<Programme> = emptyList()
-    private val clock = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
-    var onPick: ((Programme) -> Unit)? = null
-
-    @android.annotation.SuppressLint("NotifyDataSetChanged")
-    fun submit(list: List<Programme>) {
-        items = list
-        notifyDataSetChanged()
+    private fun sintonizar(c: Channel) {
+        setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_CHANNEL, c.name)); finish()
     }
 
-    /// A cada 20 s só o "no ar" e a barra mudam: sem recarregar pôster nem texto.
-    fun refresh() = notifyItemRangeChanged(0, items.size)
-
-    class Holder(view: View) : RecyclerView.ViewHolder(view) {
-        val time: TextView = view.findViewById(R.id.time)
-        val poster: ImageView = view.findViewById(R.id.poster)
-        val title: TextView = view.findViewById(R.id.programmeTitle)
-        val detail: TextView = view.findViewById(R.id.programmeDetail)
-        val progress: ProgressBar = view.findViewById(R.id.programmeProgress)
-        var loaded: String? = null
-    }
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        Holder(LayoutInflater.from(parent.context).inflate(R.layout.item_programme, parent, false))
-
-    override fun onBindViewHolder(holder: Holder, position: Int) {
-        val programme = items[position]
-        val now = System.currentTimeMillis()
-        holder.time.text = clock.format(Date(programme.start))
-        holder.title.text = programme.title
-        holder.detail.text = programme.shortDetail.orEmpty()
-        holder.detail.visibility =
-            if (holder.detail.text.isNullOrEmpty()) View.GONE else View.VISIBLE
-
-        val live = programme.isOnAir(now)
-        holder.progress.visibility = if (live) View.VISIBLE else View.GONE
-        if (live) holder.progress.progress = (programme.progress(now) * 1000).toInt()
-
-        if (holder.loaded != programme.poster) {
-            holder.loaded = programme.poster
-            if (programme.poster != null) holder.poster.load(programme.poster)
-            else { holder.poster.dispose(); holder.poster.setImageDrawable(null) }
+    override fun dispatchKeyEvent(e: KeyEvent): Boolean {
+        val k = e.keyCode
+        val ok = k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER
+        val cor = when (k) {
+            KeyEvent.KEYCODE_PROG_RED -> "Filmes"; KeyEvent.KEYCODE_PROG_YELLOW -> "Séries"
+            KeyEvent.KEYCODE_PROG_BLUE -> "Variedades"; KeyEvent.KEYCODE_PROG_GREEN -> "Esportes"; else -> null
         }
-        holder.poster.visibility = if (programme.poster != null) View.VISIBLE else View.GONE
-        holder.itemView.setOnClickListener { onPick?.invoke(programme) }
+        val seta = k in KeyEvent.KEYCODE_DPAD_UP..KeyEvent.KEYCODE_DPAD_RIGHT
+        if (!ok && !seta && cor == null && k != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(e)
+        // OK e Voltar agem ao soltar, para o evento não vazar para o player.
+        if (e.action != (if (ok || k == KeyEvent.KEYCODE_BACK) KeyEvent.ACTION_UP else KeyEvent.ACTION_DOWN)) return true
+        if (menu.visibility == View.VISIBLE) {
+            when {
+                k == KeyEvent.KEYCODE_BACK -> fecharMenu()
+                ok -> filtrar(secao, opcoes()[opcao])
+                k == KeyEvent.KEYCODE_DPAD_UP -> { opcao = (opcao - 1).coerceAtLeast(0); pintarMenu() }
+                k == KeyEvent.KEYCODE_DPAD_DOWN -> { opcao = (opcao + 1).coerceAtMost(opcoes().lastIndex); pintarMenu() }
+                cor != null -> filtrar(cor, null)
+            }
+            return true
+        }
+        when {
+            cor != null -> filtrar(cor, null)
+            k == KeyEvent.KEYCODE_BACK -> if (secao != null) filtrar(null, null) else finish()
+            ok -> if (noBotao) abrirMenu() else sintonizar(lista[linha])
+            k == KeyEvent.KEYCODE_DPAD_UP -> { if (linha == 0) noBotao = true else linha--; atualizar() }
+            k == KeyEvent.KEYCODE_DPAD_DOWN -> { if (noBotao) noBotao = false else linha = (linha + 1).coerceAtMost(lista.lastIndex); atualizar() }
+            k == KeyEvent.KEYCODE_DPAD_LEFT -> { inicio -= meiaHora; atualizar() }
+            else -> { inicio += meiaHora; atualizar() }
+        }
+        return true
     }
 
-    override fun getItemCount() = items.size
+    private inner class Linhas : RecyclerView.Adapter<Item>() {
+        override fun getItemCount() = lista.size
+        override fun onCreateViewHolder(p: ViewGroup, t: Int) = Item(LinearLayout(p.context).apply {
+            layoutParams = RecyclerView.LayoutParams(-1, dp(62)); setPadding(0, 0, 0, dp(2))
+        })
+        override fun onBindViewHolder(h: Item, pos: Int) {
+            val c = lista[pos]
+            val foco = pos == linha && !noBotao
+            h.canal.background = caixa(if (foco) "#2A0306" else "#141418", foco)
+            h.numero.text = numeros[c.name].toString()
+            h.nome.text = c.name
+            h.logo.dispose(); h.logo.setImageDrawable(null)
+            c.logo?.let { h.logo.load(it) }
+            h.programas.removeAllViews()
+            val fim = inicio + janela
+            var t = inicio
+            fun bloco(titulo: String, ate: Long) {
+                h.programas.addView(texto(titulo, 13f).apply { background = caixa(if (foco) "#8B0A10" else "#141418"); maxLines = 1 },
+                    larg(0, -1, (ate - t).toFloat()).apply { marginStart = dp(2) })
+                t = ate
+            }
+            for (p in Epg.schedule(c.name)) {
+                if (p.stop <= t || p.start >= fim) continue
+                if (p.start > t) bloco("Nenhuma informação", p.start)
+                bloco(p.title, minOf(p.stop, fim))
+            }
+            if (t < fim) bloco("Nenhuma informação", fim)
+            h.itemView.setOnClickListener { sintonizar(c) }
+        }
+    }
+
+    private inner class Item(raiz: LinearLayout) : RecyclerView.ViewHolder(raiz) {
+        val canal = LinearLayout(raiz.context)
+        val numero = texto("")
+        val logo = ImageView(raiz.context)
+        val nome = texto("")
+        val programas = LinearLayout(raiz.context)
+        init {
+            canal.gravity = Gravity.CENTER_VERTICAL
+            canal.addView(numero, larg(dp(52)))
+            canal.addView(logo, larg(dp(48), dp(40)))
+            canal.addView(nome, larg(0, -1, 1f))
+            raiz.addView(canal, larg(dp(220)))
+            raiz.addView(programas, larg(0, -1, 1f))
+        }
+    }
+
+    companion object { const val EXTRA_CHANNEL = "channel" }
 }

@@ -1992,6 +1992,12 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
     }
 
     private fun openList() {
+        // Na TV, o guia em grade substitui a antiga tela "Canais".
+        if (BuildConfig.FLAVOR != "celular" && !Vr.ativo && !multiTela && ordered.isNotEmpty()) {
+            esconderBarraVr()
+            openGuide()
+            return
+        }
         esconderBarraVr()
         // Na multi tela, os rótulos das metades ficariam sob o menu do topo.
         if (multiTela) {
