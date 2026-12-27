@@ -252,6 +252,7 @@ class AjustesActivity : TelaComMenu() {
             if (adulto && Conta.logado) Opcao("Conta Saimo", { ContaTela.resumo() }) { ContaTela.abrir(this) { redesenhar() } } else null,
             Opcao("Temas", { "Mudar o visual do Saimo" }) { br.com.saimo.tv.tema.TemasActivity.abrir(this) },
             if (adulto) linha(MINHAS_LISTAS) else null,
+            Opcao("Multitela", { "Até 4 jogos ao mesmo tempo" }) { startActivity(android.content.Intent(this, br.com.saimo.tv.MultiTelaActivity::class.java)) },
             linha(MAIS_AJUSTES),
             if (adulto) categorias().firstOrNull { it.nome == PARENTAL }?.let { c ->
                 Opcao("Controle dos Pais", { "Proteger o conteúdo para crianças" }) { abrirCategoria(c) }
@@ -496,6 +497,7 @@ class AjustesActivity : TelaComMenu() {
     private fun icone(nome: String) = when (nome) {
         "Conta Saimo" -> R.drawable.ic_pessoa
         "Temas" -> R.drawable.ic_paleta
+        "Multitela" -> R.drawable.ic_multi_tela
         MINHAS_LISTAS -> R.drawable.ic_list
         "Controle dos Pais" -> R.drawable.ic_lock
         SOBRE -> R.drawable.ic_info
