@@ -503,7 +503,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val lista = LinearLayout(this).apply {
             id = R.id.menuGlobalAbas
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), (resources.displayMetrics.heightPixels * 0.13f).toInt(), dp(4), dp(8))
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(16), 0, dp(4), 0)
         }
         itensDoMenu.clear()
         val altura = resources.displayMetrics.heightPixels
@@ -515,22 +516,21 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 contentDescription = nome
                 itensDoMenu += this to nome
                 setTextColor(Color.WHITE)
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, altura * 0.030f)
+                textSize = 14f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(dp(12), 0, dp(4), 0)
+                setPadding(dp(14), 0, dp(8), 0)
                 background = fundoDoItem()
                 isSelected = aba == Aba.INICIO
                 isFocusable = true
                 isClickable = true
                 setOnClickListener { aoClicar() }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (altura * 0.082f).toInt())
-                .apply { bottomMargin = (altura * 0.008f).toInt() })
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)))
         }
         fun ir(aba: Aba) = MenuGlobal.ir(this, aba, Aba.INICIO)
         item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
-        fun espaco() = lista.addView(View(this), LinearLayout.LayoutParams(1, (altura * 0.045f).toInt()))
+        fun espaco() = lista.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         espaco()
         item(Aba.BUSCAR, "Pesquisar", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
         item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
@@ -631,14 +631,14 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         pai.removeAllViews()
         val sombra = View(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, intArrayOf(
-                0xFF000000.toInt(), 0xF2000000.toInt(), 0xCC000000.toInt(), 0x66000000, 0x00000000))
+                0xFF000000.toInt(), 0xF2000000.toInt(), 0x00000000))
             alpha = 0f
         }
         sombraMenu = sombra
         val camadas = FrameLayout(this).apply {
             addView(moldura, FrameLayout.LayoutParams(-1, -1))
             // A sombra é só desenho: não recebe foco nem toque.
-            addView(sombra, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), -1))
+            addView(sombra, FrameLayout.LayoutParams(dp(260), -1))
             addView(menu, FrameLayout.LayoutParams(dp(MENU_ABERTO), -1))
         }
         pai.addView(camadas, LinearLayout.LayoutParams(-1, -1))
@@ -841,14 +841,12 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         conteudo.smoothScrollTo(0, area.top)
     }
 
+    /** O mesmo destaque do menu que abre segurando Voltar (MenuRapido). */
     private fun fundoDoItem() = StateListDrawable().apply {
-        fun forma(cor: Long, borda: Long, largura: Int) = GradientDrawable().apply {
-            setColor(cor.toInt())
-            cornerRadius = dp(14).toFloat()
-            setStroke(dp(largura), borda.toInt())
-        }
-        addState(intArrayOf(android.R.attr.state_focused), forma(0x99282828, 0xFFF5F5FA, 2))
-        addState(intArrayOf(android.R.attr.state_selected), forma(0x66282828, 0x66F5F5FA, 1))
+        addState(intArrayOf(android.R.attr.state_focused), GradientDrawable().apply {
+            setColor(0x55FFFFFF)
+            cornerRadius = dp(12).toFloat()
+        })
         addState(intArrayOf(), GradientDrawable())
     }
 
@@ -1124,7 +1122,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         )
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
         /// Larguras do menu lateral, em dp: com os nomes e só com os ícones.
-        private const val MENU_ABERTO = 180
+        private const val MENU_ABERTO = 200
         private const val MENU_RECOLHIDO = 24
         private val COR_FUNDO = 0xFF17181C.toInt()
 
