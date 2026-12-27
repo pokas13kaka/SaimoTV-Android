@@ -176,8 +176,6 @@ class GradeActivity : TelaComMenu() {
         findViewById<TextView>(R.id.gradePais).setOnClickListener { escolherPais() }
         findViewById<TextView>(R.id.gradeColecao).setOnClickListener { escolherColecao() }
         findViewById<TextView>(R.id.gradeOrigem).setOnClickListener { escolherOrigem() }
-        if (BuildConfig.FLAVOR != "celular" && (tipo == FILMES || tipo == SERIES))
-            (findViewById<View>(R.id.gradeGenero).parent as View).visibility = View.GONE
         findViewById<TextView>(R.id.gradeOrdem).setOnClickListener {
             val opcoes = mutableListOf(Ordem.NOVOS to R.string.grade_novos, Ordem.AZ to R.string.grade_az)
             if (InfoDosTitulos.prontos) {

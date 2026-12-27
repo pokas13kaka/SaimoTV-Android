@@ -67,8 +67,8 @@ object MenuRapido {
         val inicio = item("Início") { ir(null) }
         item("Canais de TV") { ir(Intent(tela, MainActivity::class.java)) }
         item("Futebol") { ir(Intent(tela, FutebolActivity::class.java)) }
-        item("Filmes") { ir(GradeActivity.intent(tela, GradeActivity.FILMES)) }
-        item("Séries") { ir(GradeActivity.intent(tela, GradeActivity.SERIES)) }
+        item("Filmes") { ir(PaginaActivity.intent(tela, GradeActivity.FILMES)) }
+        item("Séries") { ir(PaginaActivity.intent(tela, GradeActivity.SERIES)) }
         espaco()
         item("Configurações") { ir(Intent(tela, AjustesActivity::class.java)) }
         janela.setContentView(lista, ViewGroup.LayoutParams(dp(260), ViewGroup.LayoutParams.MATCH_PARENT))

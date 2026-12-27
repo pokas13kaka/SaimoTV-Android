@@ -536,8 +536,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); voltarAoUltimo() }
         item(Aba.AO_VIVO, "Canais de TV", R.drawable.ic_menu_tv) { ir(Aba.AO_VIVO) }
         item(Aba.EVENTOS, "Futebol", R.drawable.ic_football) { startActivity(Intent(this, FutebolActivity::class.java)) }
-        item(Aba.ON_DEMAND, "Filmes", R.drawable.ic_menu_filmes) { GradeActivity.abrir(this, GradeActivity.FILMES) }
-        item(Aba.FAVORITOS, "Séries", R.drawable.ic_menu_series) { GradeActivity.abrir(this, GradeActivity.SERIES) }
+        item(Aba.ON_DEMAND, "Filmes", R.drawable.ic_menu_filmes) { PaginaActivity.abrir(this, GradeActivity.FILMES) }
+        item(Aba.FAVORITOS, "Séries", R.drawable.ic_menu_series) { PaginaActivity.abrir(this, GradeActivity.SERIES) }
         espaco()
         item(Aba.AJUSTES, "Configurações", R.drawable.ic_menu_ajustes) { ir(Aba.AJUSTES) }
         return ScrollView(this).apply {

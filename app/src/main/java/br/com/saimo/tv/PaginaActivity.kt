@@ -791,6 +791,7 @@ open class PaginaActivity : TelaComMenu() {
                 else -> doAcervo(serie)
             }
         }
+        if (categoria == null) { montarCategorias(lista, candidatos, serie); return }
         // Novelas e Kids: os mais populares primeiro, antes dos lançamentos.
         if (categoria != null && !colecao) {
             InfoDosTitulos.carregar(this)
@@ -992,6 +993,60 @@ open class PaginaActivity : TelaComMenu() {
     private val esteAno get() = Calendar.getInstance().get(Calendar.YEAR)
 
     /** Do ano passado para cá, o mais novo primeiro. */
+    /** Fileiras de Filmes e Séries, só com dados reais: sem o dado, o título fica fora. */
+    private suspend fun montarCategorias(lista: MutableList<Inicio.Fila>, todosOsTitulos: List<Candidato>, serie: Boolean) {
+        InfoDosTitulos.carregar(this)
+        ColecoesVod.carregar(this)
+        val filas = withContext(Dispatchers.Default) {
+            val info = todosOsTitulos.associateWith { InfoDosTitulos.de(it.alvo.titulo, it.alvo.serie) }
+            fun pop(c: Candidato) = info[c]?.popularidade ?: 0
+            fun nota(c: Candidato) = info[c]?.nota ?: 0f
+            val porPop = todosOsTitulos.sortedByDescending { pop(it) }
+            val saida = mutableListOf<Pair<Pair<String, String?>, List<Candidato>>>()
+            fun fila(nome: String, itens: List<Candidato>, genero: String? = null) {
+                if (itens.size >= 6) saida += (nome to genero) to itens.take(25)
+            }
+            fun generos(nome: String, vararg g: String) {
+                val bits = g.fold(0) { soma, n -> soma or Generos.bit(n) }
+                val presentes = g.filter { Generos.bit(it) != 0 }
+                // "Ver mais" só quando a fileira é de um gênero: a grade filtra um por vez.
+                fila(nome, porPop.filter { it.generos and bits != 0 }, presentes.singleOrNull())
+            }
+            fila(if (serie) "Séries em Alta" else "Filmes em Alta", porPop.filter { it.ano >= esteAno - 1 && pop(it) > 0 })
+            fila("Lançamentos (por ano de estreia)", porPop.filter { it.ano >= esteAno - 1 }.sortedByDescending { it.ano })
+            fila(if (serie) "Mais Populares" else "Filmes Mais Populares", porPop.filter { pop(it) > 0 })
+            fila("Mais Bem Avaliados", porPop.filter { nota(it) >= 7.5f }.take(100).sortedByDescending { nota(it) })
+            generos("Ação e Aventura", "Ação", "Aventura", "Action & Adventure")
+            generos("Comédia", "Comédia")
+            generos("Terror e Suspense", "Terror", "Suspense", "Thriller")
+            generos("Ficção Científica e Fantasia", "Ficção científica", "Fantasia", "Sci-Fi & Fantasy")
+            generos("Romance e Drama", "Romance", "Drama")
+            generos("Crime e Mistério", "Crime", "Mistério")
+            generos(if (serie) "Anime e Animação" else "Animação", "Animação")
+            generos("Infantil e Família", "Família", "Kids")
+            generos("Guerra", "Guerra", "War & Politics")
+            generos("Documentários", "Documentário")
+            if (serie) generos("Reality Shows", "Reality") else {
+                generos("Faroeste", "Faroeste")
+                generos("Musical", "Música")
+                fila("Clássicos do Cinema", porPop.filter { it.ano in 1..1979 })
+                fila("Anos 80", porPop.filter { it.ano in 1980..1989 })
+                fila("Anos 90", porPop.filter { it.ano in 1990..1999 })
+                fila("Anos 2000", porPop.filter { it.ano in 2000..2009 })
+            }
+            fila(if (serie) "Séries Brasileiras" else "Cinema Nacional", porPop.filter { info[it]?.pais == "BR" })
+            ColecoesVod.filtros.forEach { c ->
+                fila(c.rotulo, porPop.filter { ColecoesVod.tem(it.alvo.titulo, it.alvo.serie, c.id) })
+            }
+            saida
+        }
+        val tipoDaGrade = if (serie) GradeActivity.SERIES else GradeActivity.FILMES
+        for ((cabeca, itens) in filas) {
+            val cartoes = itens.map { cartao(it.alvo, it.capa) }
+            lista += Inicio.Fila(cabeca.first, cabeca.second?.let { cartoes + verMais(tipoDaGrade, it) } ?: cartoes)
+        }
+    }
+
     private fun lancamentos(candidatos: List<Candidato>): List<Inicio.Cartao>? =
         candidatos.filter { it.ano >= esteAno - 1 }.sortedByDescending { it.ano }.take(30)
             .takeIf { it.size >= 4 }?.map { cartao(it.alvo, it.capa) }
