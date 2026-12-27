@@ -137,15 +137,37 @@ open class PaginaActivity : TelaComMenu() {
         // Só no celular: o botão Filtrar leva à grade do tipo, que tem todos os filtros.
         findViewById<android.view.View>(R.id.paginaFiltrar)?.setOnClickListener { GradeActivity.abrir(this, tipo) }
         destaque.padrao(nome, getString(R.string.vod_carregando))
+        // Página já guardada aparece na hora; sem ela, a arte cobre a espera.
+        if (BuildConfig.FLAVOR != "celular" && guardadas[chaveDaPagina()] == null &&
+            (tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES)) mostrarEspera()
         // Depois que a janela já está na tela: antes disso o foco pedido no
         // primeiro cartão era trocado pelo avatar do perfil.
         guardadas[chaveDaPagina()]?.let { guardada -> filas.post { if (!montou) mostrar(guardada) } }
         lifecycleScope.launch(semDerrubar) {
             // Abre com o que já está guardado; depois confere a novidade e só
             // remonta a página se o arquivo mudou.
-            montar()
+            // O finally tira a espera mesmo se a lista vier vazia ou falhar.
+            try { montar() } finally { esconderEspera() }
             if (Destaques.novidades(this@PaginaActivity) != null) montar()
         }
+    }
+
+    private var espera: TelaCarregando? = null
+
+    private fun mostrarEspera() {
+        espera = TelaCarregando(this, tipo == GradeActivity.SERIES).also {
+            it.alpha = 0f
+            addContentView(it, android.view.ViewGroup.LayoutParams(-1, -1))
+            it.animate().alpha(1f).setDuration(220).start()
+        }
+    }
+
+    /** Some devagar, revelando o catálogo já montado por baixo. */
+    private fun esconderEspera() {
+        val tela = espera ?: return
+        espera = null
+        tela.animate().alpha(0f).setStartDelay(150).setDuration(450)
+            .withEndAction { (tela.parent as? android.view.ViewGroup)?.removeView(tela) }.start()
     }
 
     override fun onRestart() {
@@ -982,6 +1004,7 @@ open class PaginaActivity : TelaComMenu() {
         ultimaLista = lista.toList()
         guardadas[chaveDaPagina()] = lista.toList()
         adaptador.trocar(br.com.saimo.tv.tema.Fileiras.doTema(this, lista.toList()) { it.titulo })
+        if (lista.isNotEmpty()) esconderEspera()
         if (!montou) {
             montou = true
             // O destaque já abre com o primeiro título, sem esperar o foco.

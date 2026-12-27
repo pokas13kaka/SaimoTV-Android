@@ -188,7 +188,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         val d = resources.displayMetrics.density
         fun px(v: Int) = (v * d).toInt()
         val letras = ('A'..'Z').map { it.toString() } + listOf("-", "'")
-        val numeros = (1..9).map { it.toString() } + listOf("0", "&", ".", ",", ":", "!", "?", "(", ")", "+", "/", "@", "#", "$", "%", "*", "=", "_")
+        val numeros = (1..9).map { it.toString() } + listOf("0", "&", ".", ",", ":", "!", "?", "(", ")", "+", "/", "@", "#", "$", "%", "*", "=", "_", "-")
         var emNumeros = false
         val teclas = mutableListOf<TextView>()
         grade.columnCount = 9
