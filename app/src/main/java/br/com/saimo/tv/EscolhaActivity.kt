@@ -621,8 +621,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     /**
-     * O menu passa a flutuar sobre a tela: o conteúdo reserva só a faixa dos
-     * ícones e não muda de tamanho quando os nomes aparecem por cima dele.
+     * O menu passa a flutuar sobre a tela: o conteúdo vai até a borda
+     * e não muda de tamanho quando os nomes aparecem por cima dele.
      */
     private fun sobreporMenu() {
         val menu = barraMenu ?: return
@@ -636,7 +636,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         sombraMenu = sombra
         val camadas = FrameLayout(this).apply {
-            addView(moldura, FrameLayout.LayoutParams(-1, -1).apply { marginStart = dp(MENU_RECOLHIDO) })
+            addView(moldura, FrameLayout.LayoutParams(-1, -1))
             // A sombra é só desenho: não recebe foco nem toque.
             addView(sombra, FrameLayout.LayoutParams((resources.displayMetrics.widthPixels * 0.5f).toInt(), -1))
             addView(menu, FrameLayout.LayoutParams(dp(MENU_ABERTO), -1))
