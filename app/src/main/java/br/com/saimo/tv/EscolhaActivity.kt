@@ -714,6 +714,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     /** Troca o nome grande, os dados e o fundo pelo título em que o controle está. */
     private fun destacar(titulo: String, serie: Boolean, abrir: () -> Unit) {
         acaoDoHeroi = abrir
+        pararTrailer()
         val nome = findViewById<TextView>(R.id.homeNome)
         val limpo = Generos.semAno(titulo)
         if (nome.text.toString() == limpo) return
@@ -771,6 +772,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 v.post { rolagem.smoothScrollTo(v.left, 0) }
                 indiceDaAlta = posicao
                 destacar(item.titulo, item.serie) { abrirFicha(item) }
+                tocarTrailer(item.trailer)
             }
             cartao.tag = mostrar
             cartao.setOnFocusChangeListener { v, foco -> if (foco) mostrar(v) }
@@ -786,12 +788,53 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
     }
 
+    private var trailer: androidx.media3.exoplayer.ExoPlayer? = null
+    private var telaDoTrailer: androidx.media3.ui.PlayerView? = null
+
+    /** Trailer mudo sobre o fundo, só no carrossel. Aceita link direto MP4 ou HLS. */
+    private fun tocarTrailer(url: String) {
+        pararTrailer()
+        if (!tv || !url.startsWith("http") || !(url.contains(".mp4") || url.contains(".m3u8"))) return
+        val grupo = imagemDeFundo.parent as? android.view.ViewGroup ?: return
+        val vista = telaDoTrailer ?: (layoutInflater.inflate(R.layout.trailer_destaque, grupo, false)
+            as androidx.media3.ui.PlayerView).also {
+            grupo.addView(it, grupo.indexOfChild(imagemDeFundo) + 1)
+            telaDoTrailer = it
+        }
+        val p = androidx.media3.exoplayer.ExoPlayer.Builder(this).build()
+        trailer = p
+        vista.alpha = 0f
+        vista.visibility = View.VISIBLE
+        vista.player = p
+        p.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onRenderedFirstFrame() { vista.animate().alpha(1f).setDuration(400).start() }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) { vista.post { pararTrailer() } }
+        })
+        p.setMediaItem(androidx.media3.common.MediaItem.fromUri(url))
+        p.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ONE
+        p.volume = 0f
+        p.prepare()
+        p.play()
+    }
+
+    private fun pararTrailer() {
+        telaDoTrailer?.apply { animate().cancel(); player = null; visibility = View.GONE }
+        trailer?.release()
+        trailer = null
+    }
+
+    override fun onStop() {
+        pararTrailer()
+        super.onStop()
+    }
+
     /** Vidro cinza-azulado com borda branca e cantos de 14dp. */
     private var indiceDaAlta = 0
     private val girarAlta = object : Runnable {
         override fun run() {
             passarAlta()
-            handler.postDelayed(this, 4_000L)
+            // Com trailer no ar, o carrossel espera mais antes de passar.
+            handler.postDelayed(this, if (trailer != null) 30_000L else 4_000L)
         }
     }
 
