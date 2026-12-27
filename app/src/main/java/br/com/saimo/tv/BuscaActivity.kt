@@ -172,6 +172,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
 
     private fun montarTeclado() {
         val grade = findViewById<GridLayout>(R.id.buscaTeclas)
+        if (tv) { montarTecladoDaTv(grade); return }
         val teclas = ('A'..'Z').map { it.toString() } + (0..9).map { it.toString() }
         for (t in teclas) grade.addView(tecla(t, 1) { digitar(t.lowercase()) })
         grade.addView(tecla(getString(R.string.busca_espaco), 1) { digitar(" ") })
@@ -180,6 +181,69 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         grade.addView(tecla("buscar", 2) { atualizar(true) })
         val temVoz = packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
         if (temVoz) grade.addView(tecla(getString(R.string.busca_voz), 1) { ouvir() }.also { Icones.so(it as TextView, R.drawable.ic_mic, 1.2f) })
+    }
+
+    /** 7 letras por linha, ações à direita e a barra de espaço embaixo. */
+    private fun montarTecladoDaTv(grade: GridLayout) {
+        val d = resources.displayMetrics.density
+        fun px(v: Int) = (v * d).toInt()
+        val letras = ('A'..'Z').map { it.toString() } + listOf("-", "'")
+        val numeros = (1..9).map { it.toString() } + listOf("0", "&", ".", ",", ":", "!", "?", "(", ")", "+", "/", "@", "#", "$", "%", "*", "=", "_")
+        var emNumeros = false
+        val teclas = mutableListOf<TextView>()
+        grade.columnCount = 9
+        fun por(v: TextView, linha: Int, coluna: Int, largura: Int) {
+            v.setBackgroundResource(R.drawable.busca_tecla_foco)
+            grade.addView(v, GridLayout.LayoutParams(GridLayout.spec(linha), GridLayout.spec(coluna, largura, largura.toFloat())).apply {
+                width = 0; height = px(38); setMargins(px(3), px(3), px(3), px(3))
+            })
+        }
+        fun nova(t: String, sp: Float, acao: (TextView) -> Unit) = TextView(this).apply {
+            text = t; textSize = sp; gravity = Gravity.CENTER; isFocusable = true
+            setTextColor(ContextCompat.getColorStateList(context, R.color.texto_botao_ficha))
+            setOnClickListener { acao(this) }
+        }
+        for (linha in 0..3) {
+            for (coluna in 0..6) {
+                val tecla = nova(letras[linha * 7 + coluna], 21f) { digitar(it.text.toString().lowercase()) }
+                teclas += tecla
+                por(tecla, linha, coluna, 1)
+            }
+            val acao = when (linha) {
+                0 -> nova("", 16f) { apagar() }.also { Icones.so(it, R.drawable.ic_backspace, 1.2f) }
+                1 -> nova("LIMPAR", 15f) { digitado.clear(); atualizar(true) }
+                2 -> nova("&123", 17f) { v ->
+                    emNumeros = !emNumeros
+                    v.text = if (emNumeros) "ABC" else "&123"
+                    teclas.forEachIndexed { i, t -> t.text = (if (emNumeros) numeros else letras)[i] }
+                }
+                else -> nova("buscar", 13f) { atualizar(true) }
+            }
+            por(acao, linha, 7, 2)
+        }
+        val espaco = nova("", 16f) { digitar(" ") }
+        espaco.contentDescription = getString(R.string.busca_espaco)
+        val traco = android.graphics.Paint().apply { color = android.graphics.Color.WHITE; strokeWidth = 2 * d }
+        espaco.foreground = object : android.graphics.drawable.Drawable() {
+            override fun draw(c: android.graphics.Canvas) {
+                val b = bounds
+                val base = b.exactCenterY() + 4 * d
+                val ini = b.left + 12 * d
+                val fim = b.right - 12 * d
+                c.drawLine(ini, base, fim, base, traco)
+                c.drawLine(ini, base - 9 * d, ini, base, traco)
+                c.drawLine(fim, base - 9 * d, fim, base, traco)
+            }
+            override fun setAlpha(alpha: Int) {}
+            override fun setColorFilter(filtro: android.graphics.ColorFilter?) {}
+            @Deprecated("Deprecated in Java")
+            override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
+        }
+        espaco.setOnFocusChangeListener { v, foco ->
+            traco.color = if (foco) android.graphics.Color.BLACK else android.graphics.Color.WHITE
+            v.invalidate()
+        }
+        por(espaco, 4, 1, 4)
     }
 
     private fun tecla(texto: String, colunas: Int, acao: () -> Unit): View = TextView(this).apply {
@@ -223,8 +287,16 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
             destaques = Destaques.filas(this@BuscaActivity).flatMap { it.itens }.distinctBy { it.titulo }.take(20)
             montarRecomendados()
         }
-        // Aberta já com um título (ficha, grade): vai direto aos resultados.
-        if (digitado.isNotEmpty()) abrirTeclado() else focarQuandoPronto { campo }
+        // Sem o cabeçalho (o Voltar do controle sai) e já com o teclado aberto.
+        (findViewById<View>(R.id.buscaInicio).parent as View).visibility = View.GONE
+        val d = resources.displayMetrics.density
+        val alto = resources.displayMetrics.heightPixels
+        (campo.layoutParams as android.view.ViewGroup.MarginLayoutParams).topMargin = (alto * 0.13f).toInt()
+        val painel = findViewById<View>(R.id.buscaPainel)
+        (painel.layoutParams as android.view.ViewGroup.MarginLayoutParams).bottomMargin = (alto * 0.17f).toInt()
+        findViewById<View>(R.id.buscaPainelTeclado).layoutParams.width =
+            ((resources.displayMetrics.widthPixels - 112 * d) * 0.49f).toInt()
+        abrirTeclado()
     }
 
     private fun abrirTeclado() {
@@ -296,7 +368,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
             val grade = findViewById<GridLayout>(R.id.buscaTeclas)
             if (foco != null && foco.parent === grade) {
                 // Descer da última linha do teclado sai dele.
-                if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && grade.indexOfChild(foco) >= 36) {
+                if (event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN && grade.indexOfChild(foco) == grade.childCount - 1) {
                     fecharTeclado(); return true
                 }
                 if (event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT) {
@@ -491,6 +563,7 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         // notificado e o RecyclerView caía em "Inconsistency detected".
         adaptador.trocar(filas.toList())
         estado.visibility = if (filas.isEmpty()) View.VISIBLE else View.GONE
+        estado.setCompoundDrawablesRelativeWithIntrinsicBounds(0, 0, 0, 0)
         val pronto = Enderecos.temAlgum || AddonsStore.temAtivo()
         estado.text = if (pronto) getString(R.string.busca_nada, termo) else getString(R.string.vazio_inicio)
     }
@@ -502,6 +575,10 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         estado.visibility = if (recentes == null) View.VISIBLE else View.GONE
         val pronto = Enderecos.temAlgum || AddonsStore.temAtivo()
         estado.text = getString(if (pronto) R.string.busca_comece else R.string.vazio_inicio)
+        if (tv && pronto) {
+            estado.text = "Os resultados aparecem aqui\napós você digitar."
+            estado.setCompoundDrawablesRelativeWithIntrinsicBounds(0, R.drawable.ilustracao_busca, 0, 0)
+        }
         montarRecomendados()
     }
 
