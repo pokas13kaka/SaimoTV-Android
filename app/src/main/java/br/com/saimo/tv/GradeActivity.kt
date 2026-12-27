@@ -176,6 +176,8 @@ class GradeActivity : TelaComMenu() {
         findViewById<TextView>(R.id.gradePais).setOnClickListener { escolherPais() }
         findViewById<TextView>(R.id.gradeColecao).setOnClickListener { escolherColecao() }
         findViewById<TextView>(R.id.gradeOrigem).setOnClickListener { escolherOrigem() }
+        if (BuildConfig.FLAVOR != "celular" && (tipo == FILMES || tipo == SERIES))
+            (findViewById<View>(R.id.gradeGenero).parent as View).visibility = View.GONE
         findViewById<TextView>(R.id.gradeOrdem).setOnClickListener {
             val opcoes = mutableListOf(Ordem.NOVOS to R.string.grade_novos, Ordem.AZ to R.string.grade_az)
             if (InfoDosTitulos.prontos) {
@@ -654,6 +656,7 @@ class GradeActivity : TelaComMenu() {
             holder.itemView.setOnClickListener {
                 // Extras vai direto ao player: sem ficha, sem favoritar.
                 if (tipo == EXTRAS) PlayerActivity.abrir(this@GradeActivity, alvo)
+                else if (BuildConfig.FLAVOR != "celular" && (tipo == FILMES || tipo == SERIES)) JanelaTitulo.mostrar(this@GradeActivity, alvo)
                 else FichaActivity.abrir(this@GradeActivity, alvo)
             }
             holder.itemView.setOnLongClickListener { alternarFavorito(item); true }

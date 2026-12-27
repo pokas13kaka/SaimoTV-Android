@@ -111,8 +111,7 @@ open class PaginaActivity : TelaComMenu() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         tipo = tipoDaPagina()
-        vitrine = BuildConfig.FLAVOR != "celular" && !intent.getBooleanExtra(COMPLETA, false) &&
-            (tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES)
+        vitrine = false
         // Filmes e Séries usam a mesma grade das outras categorias (carrega mais rápido).
         if (vitrine) { GradeActivity.abrir(this, tipo); finish(); return }
         setContentView(R.layout.activity_pagina)
@@ -1057,7 +1056,8 @@ open class PaginaActivity : TelaComMenu() {
             Toast.makeText(atual(), if (marcado) R.string.vod_ficha_favorito else R.string.inicio_desfavoritar,
                 Toast.LENGTH_SHORT).show()
         }),
-    ) { FichaActivity.abrir(atual(), alvo) }
+    ) { if (BuildConfig.FLAVOR != "celular" && (tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES))
+            JanelaTitulo.mostrar(this, alvo) else FichaActivity.abrir(atual(), alvo) }
 
     private fun verMais(tipoDaGrade: String, genero: String) = Inicio.Cartao(getString(R.string.pagina_ver_mais), "", "+") {
         GradeActivity.abrir(atual(), tipoDaGrade, genero)
