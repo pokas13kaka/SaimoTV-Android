@@ -99,7 +99,7 @@ object BoasVindas {
 
         val direita = lado().apply {
             addView(texto("Entrar sem login", 30f, negrito = true))
-            addView(texto("A conta não é obrigatória. Dá para usar o Saimo TV inteiro sem entrar: tudo fica guardado só neste aparelho.",
+            addView(texto("A conta não é obrigatória. Dá para usar o TLN+ inteiro sem entrar: tudo fica guardado só neste aparelho.",
                 17f, 0xFFA8B4C0.toInt()).apply { setPadding(0, dp(16), 0, dp(10)) })
             addView(texto("Crie a conta quando quiser, em Ajustes > Conta Saimo.", 17f, 0xFFA8B4C0.toInt()))
         }

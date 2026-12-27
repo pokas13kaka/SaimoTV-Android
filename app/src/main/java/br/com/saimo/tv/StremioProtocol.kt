@@ -219,7 +219,7 @@ object StremioProtocol {
 
     private val ERRO_NUVIO_JS =
         "Este endereço aponta para um repositório/plugin JS do Nuvio. " +
-            "O Saimo TV suporta apenas addons HTTP do Stremio (manifest.json)."
+            "O TLN+ suporta apenas addons HTTP do Stremio (manifest.json)."
 
     /**
      * Normaliza a URL de transporte de um addon Stremio:

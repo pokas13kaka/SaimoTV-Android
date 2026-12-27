@@ -339,9 +339,9 @@ object Connect {
     fun nomeDaTv(): String {
         val modelo = Build.MODEL.trim()
         return if (modelo.contains("TV", ignoreCase = true) || modelo.contains("Box", ignoreCase = true)) {
-            "Saimo TV ($modelo)"
+            "TLN+ ($modelo)"
         } else {
-            "Saimo TV - $modelo"
+            "TLN+ - $modelo"
         }
     }
 

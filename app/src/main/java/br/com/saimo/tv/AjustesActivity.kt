@@ -269,7 +269,7 @@ class AjustesActivity : TelaComMenu() {
                 Opcao("Verificar conexão", { "Internet, servidor, DNS, bloqueios e velocidade" }) { VerificarConexao.abrir(this) }
         },
         Categoria(SOBRE, "Versão, informações e atualizações") {
-            listOf<Linha>(Opcao("Saimo TV ${BuildConfig.VERSION_NAME}", {
+            listOf<Linha>(Opcao("TLN+ ${BuildConfig.VERSION_NAME}", {
                 "MAC do aparelho: " + (Aparelho.mac() ?: "indisponível (ID ${Preferencias.idCurto(this).ifBlank { "—" }})")
             }) {}) + sistema()
         },
