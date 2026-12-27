@@ -1896,7 +1896,10 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         }.getOrNull()
     }
 
+    private val voltarSegurado = MenuRapido.Segurado(this) { dispatchKeyEvent(it) }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (voltarSegurado.tecla(event)) return true
         if (event.action == KeyEvent.ACTION_DOWN && player != null && aviso.visibility != View.VISIBLE) {
             when (event.keyCode) {
                 KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE, KeyEvent.KEYCODE_MEDIA_PLAY,

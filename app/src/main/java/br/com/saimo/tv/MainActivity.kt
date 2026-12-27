@@ -800,6 +800,11 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
 
     // MARK: - Remote
 
+    private val voltarSegurado = MenuRapido.Segurado(this) { dispatchKeyEvent(it) }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean =
+        voltarSegurado.tecla(event) || super.dispatchKeyEvent(event)
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         if (numpad.visibility == View.VISIBLE) {
             if (keyCode == KeyEvent.KEYCODE_BACK || keyCode == KeyEvent.KEYCODE_ESCAPE) {

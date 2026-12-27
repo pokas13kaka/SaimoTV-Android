@@ -389,10 +389,22 @@ abstract class TelaComMenu : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(0xFF17181C.toInt()))
+        menuAoVoltar()
     }
 
     /** Menu lateral próprio da tela (a inicial da TV); nulo usa o menu global. */
     protected open fun criarMenuLateral(): View? = null
+
+    /**
+     * Voltar mostra o menu antes de sair. Registrado aqui, antes dos das telas,
+     * ele só age quando não há teclado, filtro ou grupo para fechar.
+     */
+    private fun menuAoVoltar() {
+        if (BuildConfig.FLAVOR == "celular" || this is EscolhaActivity) return
+        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() = MenuRapido.mostrar(this@TelaComMenu) { finish() }
+        })
+    }
 
     /** O título do cabeçalho no celular (nulo: só o voltar; o layout já traz o título). */
     protected open val tituloNoCelular: String? = null
