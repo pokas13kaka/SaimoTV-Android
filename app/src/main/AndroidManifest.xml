@@ -237,6 +237,7 @@
             android:theme="@style/Theme.Saimo.Abertura" />
 
         <activity android:name=".CampeonatoActivity" android:exported="false" />
+        <activity android:name=".MultiTelaActivity" android:exported="false" android:screenOrientation="sensorLandscape" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|smallestScreenSize|uiMode" />
     
         <activity android:name=".OnDemandActivity" android:exported="false" android:launchMode="singleTop" />
         <activity android:name=".SemListaActivity" android:exported="false" />
