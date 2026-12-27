@@ -168,7 +168,7 @@ class AjustesActivity : TelaComMenu() {
         if (tv) return inicioDaTv()
         return listOf<Linha>(
             // Conta Saimo (opcional): primeira opção, em destaque enquanto não há conta. No Kids não aparece.
-            *(if (Kids.ativo()) emptyArray() else arrayOf<Linha>(
+            *(if (Kids.ativo() || (BuildConfig.FLAVOR != "celular" && !Conta.logado)) emptyArray() else arrayOf<Linha>(
                 Opcao("Conta Saimo", { ContaTela.resumo() }, destaque = !Conta.logado) { ContaTela.abrir(this) { redesenhar() } })),
             Opcao("Temas", {
                 val id = br.com.saimo.tv.tema.Temas.idAtual(this)
@@ -249,7 +249,7 @@ class AjustesActivity : TelaComMenu() {
         fun linha(nome: String) = grupos.getValue(nome).let { g -> Opcao(g.nome, { g.sobre }) { abrirCategoria(g) } }
         val adulto = !Kids.ativo()
         return listOfNotNull<Linha>(
-            if (adulto) Opcao("Conta Saimo", { ContaTela.resumo() }) { ContaTela.abrir(this) { redesenhar() } } else null,
+            if (adulto && Conta.logado) Opcao("Conta Saimo", { ContaTela.resumo() }) { ContaTela.abrir(this) { redesenhar() } } else null,
             Opcao("Temas", { "Mudar o visual do Saimo" }) { br.com.saimo.tv.tema.TemasActivity.abrir(this) },
             if (adulto) linha(MINHAS_LISTAS) else null,
             linha(MAIS_AJUSTES),

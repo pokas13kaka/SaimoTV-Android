@@ -23,7 +23,8 @@ object BoasVindas {
     private const val FEITO = "feito"
 
     fun precisa(context: Context): Boolean =
-        !Conta.logado && !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(FEITO, false)
+        // Na TV o login (QR code) fica oculto.
+        BuildConfig.FLAVOR == "celular" && !Conta.logado && !context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean(FEITO, false)
 
     fun mostrar(activity: Activity, aoTerminar: () -> Unit) {
         val d = activity.resources.displayMetrics.density
