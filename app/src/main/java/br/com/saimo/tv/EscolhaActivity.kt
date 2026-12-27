@@ -182,7 +182,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 itensDoMenu[i] = v to Perfis.ativo().nome
                 if (!menuRecolhido) v.text = Perfis.ativo().nome
                 v.contentDescription = Perfis.ativo().nome
-                fotoDoPerfilNoMenu(v, (resources.displayMetrics.heightPixels * 0.047f).toInt())
             }
         }
         // Favoritos e "continuar" podem ter mudado em outra tela.
@@ -521,11 +520,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER_VERTICAL
                 setPadding(dp(12), 0, dp(4), 0)
-                setCompoundDrawablesRelative(getDrawable(icone)?.mutate()?.apply {
-                    setTint(cor)
-                    setBounds(0, 0, icone_, icone_)
-                }, null, null, null)
-                compoundDrawablePadding = dp(12)
                 background = fundoDoItem()
                 isSelected = aba == Aba.INICIO
                 isFocusable = true
@@ -536,7 +530,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         fun ir(aba: Aba) = MenuGlobal.ir(this, aba, Aba.INICIO)
         item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
-        fotoDoPerfilNoMenu(lista.findViewWithTag(Aba.PERFIL), icone_)
         fun espaco() = lista.addView(View(this), LinearLayout.LayoutParams(1, (altura * 0.045f).toInt()))
         espaco()
         item(Aba.BUSCAR, "Pesquisar", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
@@ -1042,6 +1035,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             }
             if (passo != 0 && andarNaFileira(passo)) return true
         }
+        if (tv && !catalogoAberto && event.action == KeyEvent.ACTION_DOWN &&
+            event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && currentFocus?.id == R.id.homeAssistir) {
+            MenuGlobal.focar(barraMenu, Aba.INICIO)
+            return true
+        }
         // Subir da primeira fileira volta para o destaque grande.
         if (tv && modoLista && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             val atual = currentFocus
@@ -1126,8 +1124,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         )
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
         /// Larguras do menu lateral, em dp: com os nomes e só com os ícones.
-        private const val MENU_ABERTO = 200
-        private const val MENU_RECOLHIDO = 56
+        private const val MENU_ABERTO = 180
+        private const val MENU_RECOLHIDO = 24
         private val COR_FUNDO = 0xFF17181C.toInt()
 
         /** Volta à tela inicial, fechando o que estiver por cima dela. */
