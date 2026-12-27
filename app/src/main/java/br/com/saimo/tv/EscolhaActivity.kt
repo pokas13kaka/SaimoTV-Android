@@ -598,7 +598,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         findViewById<View>(R.id.homeHeroi).layoutParams.height = altura
         (conteudo.layoutParams as FrameLayout.LayoutParams).topMargin = altura
         cardTv = findViewById(R.id.homeAssistir)
-        cardTv.setOnClickListener { acaoDoHeroi?.invoke() }
+        // Sem nada carregado o botão leva aos Ajustes, em vez de não fazer nada.
+        cardTv.setOnClickListener {
+            acaoDoHeroi?.invoke() ?: startActivity(Intent(this, AjustesActivity::class.java))
+        }
+        mostrarInicioVazio()
         for (id in listOf(R.id.homeNome, R.id.homeInfo, R.id.homeSinopse, R.id.homeElenco))
             findViewById<TextView>(id).setShadowLayer(6f, 0f, 1f, Color.BLACK)
         // Andar para os lados recolhe o menu. Ele fica recolhido ao subir ou
@@ -711,9 +715,18 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         return false
     }
 
+    private fun mostrarInicioVazio() {
+        findViewById<TextView>(R.id.homeNome).text = "Nada para mostrar ainda"
+        findViewById<TextView>(R.id.homeSinopse).text =
+            "Se nada aparecer, confira suas listas em Ajustes. Aperte Voltar para abrir o menu."
+        (cardTv as TextView).text = "Abrir Ajustes"
+        cardTv.post { if (acaoDoHeroi == null) cardTv.requestFocus() }
+    }
+
     /** Troca o nome grande, os dados e o fundo pelo título em que o controle está. */
     private fun destacar(titulo: String, serie: Boolean, abrir: () -> Unit) {
         acaoDoHeroi = abrir
+        (cardTv as TextView).text = "▶  Assistir"
         pararTrailer()
         val nome = findViewById<TextView>(R.id.homeNome)
         val limpo = Generos.semAno(titulo)
@@ -1141,6 +1154,10 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         // Só conta se a tecla já foi apertada no cantinho.
         if (event.repeatCount == 0) segurandoNaBorda = naBorda
         if (!naBorda) return false
+        if (acaoDoHeroi == null && foco.id == R.id.homeAssistir) {
+            MenuGlobal.focar(barraMenu, Aba.INICIO)
+            return true
+        }
         if (segurandoNaBorda && event.eventTime - event.downTime >= 2_000) {
             segurandoNaBorda = false
             MenuGlobal.focar(barraMenu, Aba.INICIO)
