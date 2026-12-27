@@ -148,10 +148,14 @@ object ListasDialogo {
                 gravar(Escolha(null, null))
                 return@setOnClickListener
             }
-            // Só testa o que mudou: apagar ou deixar como está não precisa de rede.
+            // A lista de filmes pode estar atrás de CDN/proteção que responde
+            // de forma diferente ao teste simples de disponibilidade. Não bloqueie
+            // o salvamento por essa verificação: o carregador Vod fará a leitura real
+            // de indice.txt depois que o endereço for salvo.
+            // A validação de canais permanece ativa quando o endereço de canais muda.
             val novo = Escolha(canais, filmes)
-            val teste = Escolha(canais?.takeIf { it != Enderecos.canais }, filmes?.takeIf { it != Enderecos.filmes })
-            if (teste.canais == null && teste.filmes == null) gravar(novo) else verificar(teste, novo)
+            val teste = Escolha(canais?.takeIf { it != Enderecos.canais }, null)
+            if (teste.canais == null) gravar(novo) else verificar(teste, novo)
         }
         fechar.setOnClickListener { dialogo.dismiss() }
 
