@@ -104,7 +104,13 @@ class FutebolActivity : AppCompatActivity() {
         })
         primeira?.requestFocus()
         escolher(escolhida, ligas, primeira)
-        lifecycleScope.launch(semDerrubar) { agenda = AgendaDeJogos.buscar(false).orEmpty() }
+        // Sem a lista de canais carregada, a agenda vem sem canal em todos os jogos.
+        lifecycleScope.launch(semDerrubar) {
+            agenda = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                if (Remote.channels.isEmpty()) Remote.loadCached(this@FutebolActivity)
+                AgendaDeJogos.buscar(true).orEmpty()
+            }
+        }
     }
 
     private fun cartaoDeLiga(logo: ImageView, nome: String) = LinearLayout(this).apply {
