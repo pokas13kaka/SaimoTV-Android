@@ -206,7 +206,7 @@ class SegundaTela(
         fonte = indice
         tocou = false
         if (!retomando) retomadas = 0
-        mostrarAviso(tela.getString(if (indice > 0 || retomando) R.string.loading_outra else R.string.loading))
+        aviso.visibility = View.GONE
         handler.removeCallbacks(prazo)
         handler.postDelayed(prazo, PRAZO_MS)
         p.setMediaSource(Playback.mediaSource(tela, origem))

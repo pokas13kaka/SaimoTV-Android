@@ -575,7 +575,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         if (AddonsCanais.ehCanal(chosen.url)) {
             val prontas = AddonsCanais.resolvidas(chosen.url)
             if (prontas == null) {
-                showStatus(getString(R.string.loading))
+                status.visibility = View.GONE
                 handler.removeCallbacks(sourceTimeout)
                 val alvo = current
                 val fonte = sourceIndex
@@ -614,7 +614,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
         // canal está chegando. O detalhe técnico mora no painel de opções.
         bitrateDinâmicoBps = 0L
         ultimoVideoSize = null
-        showStatus(getString(if (apósFalha) R.string.loading_outra else R.string.loading))
+        status.visibility = View.GONE
         mostrarLogoAoAbrir(channel)
         handler.removeCallbacks(sourceTimeout)
         handler.postDelayed(sourceTimeout, SOURCE_TIMEOUT_MS)
@@ -773,7 +773,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
 
             if ((viva || ficouParaTras) && retomadas < RETOMADAS_MAX) {
                 retomadas++
-                showStatus(getString(R.string.reconnecting))
+                status.visibility = View.GONE
                 play(current, sourceIndex, apósFalha = true)
                 // O play() já agenda o sourceTimeout.
                 return
@@ -792,7 +792,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                 canalForaDoAr(channel)
                 return
             }
-            showStatus(getString(R.string.reconnecting))
+            status.visibility = View.GONE
             val delay = min(1.6.pow(retries.toDouble()) * 1000, 15_000.0).toLong()
             handler.postDelayed({ play(current) }, delay)
         }
@@ -1341,7 +1341,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             Painel.Item(getString(R.string.connect_titulo),
                 getString(R.string.connect_ip_pin, Connect.obterIpLocal(), Connect.pinAtual),
                 icone = R.drawable.ic_cast) { mostrarDialogoConectar() },
-            Painel.Item(getString(R.string.opcoes_inicio), icone = R.drawable.ic_home) { finish() },
+            Painel.Item(getString(R.string.opcoes_inicio)) { finish() },
         )
         Painel.mostrar(this, canal.name, itens, Epg.nowNext(canal.name)?.first?.title)
     }
@@ -1791,7 +1791,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             Painel.Item(getString(R.string.connect_titulo),
                 getString(R.string.connect_ip_pin, Connect.obterIpLocal(), Connect.pinAtual),
                 icone = R.drawable.ic_cast) { mostrarDialogoConectar() },
-            Painel.Item(getString(R.string.opcoes_inicio), icone = R.drawable.ic_home) { finish() },
+            Painel.Item(getString(R.string.opcoes_inicio)) { finish() },
         ), nome)
     }
 

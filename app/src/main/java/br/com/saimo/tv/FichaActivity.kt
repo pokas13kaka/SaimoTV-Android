@@ -99,6 +99,24 @@ class FichaActivity : TelaComMenu() {
     private var textoSobre = ""
     private val elenco = ElencoAdapter { pessoa -> AtorActivity.abrir(this, pessoa) }
 
+    /** Esquerda e direita param na ponta da fileira, sem descer sozinhas. */
+    override fun dispatchKeyEvent(event: android.view.KeyEvent): Boolean {
+        val passo = when (event.keyCode) {
+            android.view.KeyEvent.KEYCODE_DPAD_LEFT -> -1
+            android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+            else -> 0
+        }
+        val foco = currentFocus
+        val linha = foco?.parent as? android.widget.LinearLayout
+        if (passo == 0 || event.action != android.view.KeyEvent.ACTION_DOWN || linha == null ||
+            linha.orientation != android.widget.LinearLayout.HORIZONTAL) return super.dispatchKeyEvent(event)
+        var i = linha.indexOfChild(foco) + passo
+        while (i in 0 until linha.childCount &&
+            !(linha.getChildAt(i).visibility == View.VISIBLE && linha.getChildAt(i).isFocusable)) i += passo
+        linha.getChildAt(i)?.requestFocus()
+        return true
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Rotas.desviarFicha(this, Alvo.de(intent))) return

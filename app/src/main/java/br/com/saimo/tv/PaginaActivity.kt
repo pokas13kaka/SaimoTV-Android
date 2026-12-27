@@ -276,7 +276,7 @@ open class PaginaActivity : TelaComMenu() {
 
     private fun menuDaVitrine() {
         Painel.mostrar(this, "Menu", listOf(
-            Painel.Item("Início", icone = R.drawable.ic_home) { MenuGlobal.ir(this, Aba.INICIO, Aba.ON_DEMAND) },
+            Painel.Item("Início") { MenuGlobal.ir(this, Aba.INICIO, Aba.ON_DEMAND) },
             Painel.Item("Filmes", icone = R.drawable.ic_movie) { abrir(this, GradeActivity.FILMES); finish() },
             Painel.Item("Séries", icone = R.drawable.ic_list) { abrir(this, GradeActivity.SERIES); finish() },
             Painel.Item("Agora na TV", icone = R.drawable.ic_radio) { MenuGlobal.ir(this, Aba.AO_VIVO, Aba.ON_DEMAND) },

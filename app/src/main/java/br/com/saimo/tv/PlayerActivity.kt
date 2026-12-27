@@ -273,7 +273,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
 
         intent.getStringExtra(VERSAO)?.let { versao = it }
         titulo.text = Generos.semAno(alvo.titulo)
-        status.text = getString(R.string.player_abrindo)
+        status.text = ""
         estiloDaLegenda()
 
         pular.setOnClickListener { pularTrecho() }
@@ -336,7 +336,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
         alvo = novoAlvo
         titulo.text = Generos.semAno(alvo.titulo)
         intent.getStringExtra(VERSAO)?.let { versao = it }
-        status.text = getString(R.string.player_abrindo)
+        status.text = ""
         carregando.visibility = View.VISIBLE
         mostrarCarregando(getString(R.string.player_abrindo))
         player?.stop()
@@ -1493,7 +1493,8 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
     }
 
     private fun mostrarCarregando(texto: String) {
-        status.text = texto
+        // Só a animação: sem "Abrindo", "Conectando" ou troca de servidor.
+        status.text = ""
         carregando.visibility = View.VISIBLE
     }
 

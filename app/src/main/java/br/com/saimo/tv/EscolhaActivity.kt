@@ -533,7 +533,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         fun espaco() = lista.addView(View(this), LinearLayout.LayoutParams(1, dp(16)))
         espaco()
         item(Aba.BUSCAR, "Pesquisar", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
-        item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
+        item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); voltarAoUltimo() }
         item(Aba.AO_VIVO, "Canais de TV", R.drawable.ic_menu_tv) { ir(Aba.AO_VIVO) }
         item(Aba.EVENTOS, "Futebol", R.drawable.ic_football) { startActivity(Intent(this, FutebolActivity::class.java)) }
         item(Aba.ON_DEMAND, "Filmes", R.drawable.ic_menu_filmes) { GradeActivity.abrir(this, GradeActivity.FILMES) }
@@ -606,6 +606,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { antigo, novo ->
             if (antigo == null || novo == null || antigo === novo) return@addOnGlobalFocusChangeListener
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
+            if (dentro(novo, conteudo) || dentro(novo, findViewById(R.id.homeHeroi))) ultimoFoco = novo
             if (dentro(novo, conteudo)) {
                 alternarModo(true)
                 conteudo.postDelayed({ if (novo.isFocused) alinharFileira(novo) }, 60)
@@ -694,8 +695,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         findViewById<View>(R.id.homeHeroi).apply { layoutParams = layoutParams.apply { height = altura } }
         conteudo.layoutParams = (conteudo.layoutParams as FrameLayout.LayoutParams).apply { topMargin = altura }
         val visivel = if (lista) View.GONE else View.VISIBLE
-        // Folga no fim para a última fileira também chegar ao alto.
-        conteudo.getChildAt(0).apply { setPadding(paddingLeft, paddingTop, paddingRight, (tela.heightPixels * 0.40f).toInt()) }
+        // Sem folga grande no fim: ela virava uma faixa preta.
+        conteudo.getChildAt(0).apply { setPadding(paddingLeft, paddingTop, paddingRight, dp(24)) }
         if (!lista) conteudo.scrollTo(0, 0)
         for (id in listOf(R.id.homeAssistir, R.id.homeAltaRolagem, R.id.homeElenco))
             findViewById<View>(id).visibility = visivel
@@ -826,7 +827,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         when {
             alvo != null -> alvo.requestFocus()
             passo < 0 && emAlta -> cardTv.requestFocus()
-            passo < 0 -> MenuGlobal.focar(barraMenu, Aba.INICIO)
         }
         return true
     }
@@ -1029,6 +1029,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Durante a abertura qualquer tecla pula, e nenhuma chega às fileiras.
         if (abertura?.tecla(event) == true) return true
+        if (tv && !catalogoAberto && limiteDosLados(event)) return true
         if (tv && !catalogoAberto && event.action == KeyEvent.ACTION_DOWN) {
             val passo = when (event.keyCode) {
                 KeyEvent.KEYCODE_DPAD_LEFT -> -1
@@ -1036,11 +1037,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 else -> 0
             }
             if (passo != 0 && andarNaFileira(passo)) return true
-        }
-        if (tv && !catalogoAberto && event.action == KeyEvent.ACTION_DOWN &&
-            event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT && currentFocus?.id == R.id.homeAssistir) {
-            MenuGlobal.focar(barraMenu, Aba.INICIO)
-            return true
         }
         // Subir da primeira fileira volta para o destaque grande.
         if (tv && modoLista && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
@@ -1058,6 +1054,47 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         return super.dispatchKeyEvent(event)
     }
 
+    /** Onde o controle estava antes de ir para o menu. */
+    private var ultimoFoco: View? = null
+    private var segurandoNaBorda = false
+
+    private fun voltarAoUltimo() {
+        val alvo = ultimoFoco?.takeIf { it.isAttachedToWindow && it.isShown }
+        if (alvo != null) alvo.requestFocus() else focarPrimeiro()
+    }
+
+    /** Na ponta esquerda o foco para; o menu só abre segurando 2 segundos. */
+    private fun limiteDosLados(event: KeyEvent): Boolean {
+        val esquerda = event.keyCode == KeyEvent.KEYCODE_DPAD_LEFT
+        val direita = event.keyCode == KeyEvent.KEYCODE_DPAD_RIGHT
+        if (!esquerda && !direita) return false
+        if (event.action != KeyEvent.ACTION_DOWN) {
+            segurandoNaBorda = false
+            return false
+        }
+        if (MenuGlobal.temFoco(barraMenu)) {
+            // Uma nova apertada para a direita volta ao mesmo lugar.
+            if (direita && event.repeatCount == 0) voltarAoUltimo()
+            return true
+        }
+        if (!esquerda) return false
+        val foco = currentFocus ?: return false
+        val linha = foco.parent as? LinearLayout
+        val primeiro = linha != null && linha.parent is android.widget.HorizontalScrollView &&
+            linha.indexOfChild(foco) == 0
+        // Segurando, não pula do carrossel para o botão que fica mais abaixo.
+        if (primeiro && linha?.id == R.id.homeAlta) return event.repeatCount > 0
+        val naBorda = foco.id == R.id.homeAssistir || (primeiro && dentro(foco, conteudo))
+        // Só conta se a tecla já foi apertada no cantinho.
+        if (event.repeatCount == 0) segurandoNaBorda = naBorda
+        if (!naBorda) return false
+        if (segurandoNaBorda && event.eventTime - event.downTime >= 2_000) {
+            segurandoNaBorda = false
+            MenuGlobal.focar(barraMenu, Aba.INICIO)
+        }
+        return true
+    }
+
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
         when (keyCode) {
             KeyEvent.KEYCODE_GUIDE, KeyEvent.KEYCODE_CHANNEL_UP,
@@ -1072,7 +1109,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     return true
                 }
                 if (!MenuGlobal.temFoco(barraMenu)) {
-                    conteudo.scrollTo(0, 0)
                     MenuGlobal.focar(barraMenu, Aba.INICIO)
                     return true
                 }
