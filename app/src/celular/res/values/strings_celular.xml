@@ -55,7 +55,7 @@
     <string name="celular_minhas_listas">Minhas listas</string>
     <string name="celular_addons">Addons e Debrid</string>
     <string name="celular_acessibilidade">Acessibilidade</string>
-    <string name="celular_apoie">Apoie o Saimo TV</string>
+    <string name="celular_apoie">Apoie o TLN+</string>
     <string name="celular_downloads">Downloads</string>
     <string name="celular_downloads_dica">Filmes e episódios para ver sem internet</string>
     <string name="celular_downloads_vazio">Nada baixado ainda. Na ficha de um filme ou num episódio, toque em Baixar.</string>
@@ -137,7 +137,7 @@
     <string name="celular_connect_estabelecendo">Estabelecendo conexão segura.</string>
     <string name="celular_connect_conectando_a">Conectando à %s…</string>
     <string name="celular_connect_marca_abre">abre o Saimo nela</string>
-    <string name="celular_connect_nenhuma">Nenhuma Saimo TV encontrada</string>
+    <string name="celular_connect_nenhuma">Nenhuma TLN+ encontrada</string>
     <string name="celular_connect_por_ip">Conectar por IP</string>
     <string name="celular_connect_ip_rotulo">Endereço IP da TV:</string>
     <string name="celular_connect_ip_dica">Ex.: 192.168.1.20</string>
@@ -291,8 +291,8 @@ Confira: o Saimo instalado na TV, celular e TV no mesmo Wi-Fi e o controle pelo 
     <string name="celular_cx_medindo">Medindo…</string>
     <string name="celular_cx_mudo_tv">Mudo na TV (Silencioso)</string>
     <string name="celular_cx_multi_tela">Multi-Tela</string>
-    <string name="celular_cx_nenhuma">Nenhuma Saimo TV encontrada</string>
-    <string name="celular_cx_nenhuma_d">Confira se a TV está ligada, com o Saimo TV aberto, na mesma rede Wi-Fi deste celular.</string>
+    <string name="celular_cx_nenhuma">Nenhuma TLN+ encontrada</string>
+    <string name="celular_cx_nenhuma_d">Confira se a TV está ligada, com o TLN+ aberto, na mesma rede Wi-Fi deste celular.</string>
     <string name="celular_cx_no_celular">No celular</string>
     <string name="celular_cx_normal">Normal</string>
     <string name="celular_cx_outra_fonte">Outra fonte</string>
@@ -403,7 +403,7 @@ Canal: %2$s</string>
     <string name="inicio_dica">Toque para abrir · segure um título para favoritar e mais opções</string>
     <string name="celular_filmes_novos">Filmes novos</string>
     <string name="celular_series_novas">Séries novas</string>
-    <string name="celular_apoie_dica">Sem anúncios e sem mensalidade: ajude a manter o Saimo TV</string>
+    <string name="celular_apoie_dica">Sem anúncios e sem mensalidade: ajude a manter o TLN+</string>
     <string name="celular_carro_continuar">Continuar</string>
     <string name="celular_carro_retomar">Continuar de onde parou</string>
     <plurals name="celular_titulos_n"><item quantity="one">%1$d título</item><item quantity="other">%1$d títulos</item></plurals>
