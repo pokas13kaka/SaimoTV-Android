@@ -115,6 +115,9 @@ open class PaginaActivity : TelaComMenu() {
         // Filmes e Séries usam a mesma grade das outras categorias (carrega mais rápido).
         if (vitrine) { GradeActivity.abrir(this, tipo); finish(); return }
         setContentView(R.layout.activity_pagina)
+        // Filmes e Séries na TV: sem o menu do topo, o destaque ocupa a tela.
+        if (BuildConfig.FLAVOR != "celular" && (tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES))
+            barraMenu?.visibility = android.view.View.GONE
         filas = findViewById(R.id.inicioFilas)
         filas.layoutManager = Inicio.Filas(this)
         filas.adapter = adaptador
@@ -693,13 +696,13 @@ open class PaginaActivity : TelaComMenu() {
         if (todos) filaColecoes?.let { lista += it }
         // Todos os filtros à vista, no alto: gênero, ano, idade, nota, país,
         // coleção, assistidos e ordem, valendo para o acervo inteiro.
-        if (todos || tipo == GradeActivity.FILMES || tipo == GradeActivity.SERIES) lista.add(0, filaFiltros())
+        if (todos) lista.add(0, filaFiltros())
         continuar()?.let { lista += it }
 
         lista += filasDosDestaques(destaques)
         // Numa página de um tipo, o acervo inteiro com filtros (gênero, ano,
         // idade, nota) logo na segunda fileira, sem precisar descer a página toda.
-        if (!todos) lista.add(minOf(if (lista.firstOrNull()?.tipo == Inicio.Tipo.FILTRO) 2 else 1, lista.size), Inicio.Fila(getString(R.string.pagina_explorar), listOf(
+        if (!todos && tipo != GradeActivity.FILMES && tipo != GradeActivity.SERIES) lista.add(minOf(if (lista.firstOrNull()?.tipo == Inicio.Tipo.FILTRO) 2 else 1, lista.size), Inicio.Fila(getString(R.string.pagina_explorar), listOf(
             Inicio.Cartao(getString(R.string.pagina_todos_az), "", "A–Z") {
                 GradeActivity.abrir(atual(), tipo)
             })))
@@ -981,6 +984,8 @@ open class PaginaActivity : TelaComMenu() {
         adaptador.trocar(br.com.saimo.tv.tema.Fileiras.doTema(this, lista.toList()) { it.titulo })
         if (!montou) {
             montou = true
+            // O destaque já abre com o primeiro título, sem esperar o foco.
+            lista.firstNotNullOfOrNull { f -> f.cartoes.firstOrNull { it.alvo != null } }?.let { destaque.mostrar(it) }
             // O foco começa no primeiro conteúdo, não nos filtros do alto.
             val primeira = if (lista.firstOrNull()?.tipo == Inicio.Tipo.FILTRO && lista.size > 1) 1 else 0
             focarQuandoPronto {
