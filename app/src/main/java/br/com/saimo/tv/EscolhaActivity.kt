@@ -636,7 +636,11 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         sombraMenu = sombra
         val camadas = FrameLayout(this).apply {
-            addView(moldura, FrameLayout.LayoutParams(-1, -1))
+            // Um respiro de cada lado (o conteúdo já traz mais 4dp à esquerda).
+            addView(moldura, FrameLayout.LayoutParams(-1, -1).apply {
+                marginStart = dp(MARGEM_LATERAL - 4)
+                marginEnd = dp(MARGEM_LATERAL)
+            })
             // A sombra é só desenho: não recebe foco nem toque.
             addView(sombra, FrameLayout.LayoutParams(dp(260), -1))
             addView(menu, FrameLayout.LayoutParams(dp(MENU_ABERTO), -1))
@@ -1123,6 +1127,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
         /// Larguras do menu lateral, em dp: com os nomes e só com os ícones.
         private const val MENU_ABERTO = 200
+        private const val MARGEM_LATERAL = 32
         private const val MENU_RECOLHIDO = 24
         private val COR_FUNDO = 0xFF17181C.toInt()
 
