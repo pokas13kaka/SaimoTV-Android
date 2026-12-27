@@ -655,7 +655,7 @@ class MainActivity : AppCompatActivity(), Connect.Listener, Painel.Ouvinte {
                             }
                             if (rotulo.isNotEmpty()) rotulo += Upscaling.sufixoResolucao(it.height, it.width)
                             bannerResolution.text = rotulo
-                            bannerResolution.visibility = if (rotulo.isEmpty() || faixaDaSegunda()) android.view.View.GONE else android.view.View.VISIBLE
+                            bannerResolution.visibility = android.view.View.GONE
                         }
                     }
                 }
@@ -695,7 +695,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             if (rotulo.isNotEmpty()) rotulo += Upscaling.sufixoResolucao(videoSize.height, videoSize.width)
             
             bannerResolution.text = rotulo
-            bannerResolution.visibility = if (rotulo.isEmpty() || faixaDaSegunda()) android.view.View.GONE else android.view.View.VISIBLE
+            bannerResolution.visibility = android.view.View.GONE
         }
 
 
@@ -836,11 +836,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
         val listOpen = listPanel.visibility == View.VISIBLE
         if (listOpen) { paineis?.let { if (setaDosPaineis(it, keyCode)) return true } ?: run { if (setaDoMenuDoTema(keyCode)) return true } }
         if (multiTela && !listOpen) teclaNaMultiTela(keyCode)?.let { return it }
-        // Faixa aberta com OK: esquerda e direita escolhem entre a engrenagem e
-        // a programação; o OK seguinte aciona (ver onKeyUp).
+        // Faixa aberta com OK: VOLTAR a fecha.
         if (!listOpen && faixaComFoco()) when (keyCode) {
-            KeyEvent.KEYCODE_DPAD_LEFT -> { marcarNaFaixa(false); revealBanner(); return true }
-            KeyEvent.KEYCODE_DPAD_RIGHT -> { marcarNaFaixa(true); revealBanner(); return true }
             KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE -> {
                 handler.removeCallbacks(hideBanner); handler.post(hideBanner); botoesDaFaixaAtivos = false; return true
             }
@@ -1160,9 +1157,7 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
                     // do canal, aqui o da metade ativa); o segundo abre a lista,
                     // que perdeu a seta esquerda para a troca de metade.
                     if (multiTela) { if (faixaNaTela) openList() else revealBanner() }
-                    else if (faixaComFoco() && findViewById<View>(R.id.bannerGuia).isSelected) openGuide()
-                    else if (faixaNaTela) escolherFonte(current)
-                    else { revealBanner(); botoesDaFaixaAtivos = true; marcarNaFaixa(false) }
+                    else if (!faixaNaTela) { revealBanner(); botoesDaFaixaAtivos = true }
                 }
                 okSegurado = false
                 return true
@@ -2184,8 +2179,8 @@ override fun onVideoSizeChanged(videoSize: VideoSize) {
             multiTela -> getString(if (Vr.ativo) R.string.multi_tela_banner_dica_toque else R.string.multi_tela_banner_dica)
             else -> getString(if (Vr.ativo) R.string.vr_banner_dica else R.string.banner_dica)
         }
-        bannerSource.visibility =
-            if (bannerSource.text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        // A linha de ajuda do controle não aparece mais.
+        bannerSource.visibility = View.GONE
         if (channel.logo != null) bannerLogo.load(channel.logo)
         else { bannerLogo.dispose(); bannerLogo.setImageDrawable(null) }
 

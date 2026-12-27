@@ -131,9 +131,9 @@ class NovelinhaPlayerActivity : ComponentActivity(), Carro.PausaAoDirigir {
         barra = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             max = 1000
             tag = "temaFilmes" // o tema troca o desenho desta barra
-            progressTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFE50914.toInt())
         }
-        raiz.addView(barra, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (4 * d).toInt(), Gravity.BOTTOM))
+        raiz.addView(barra, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (2 * d).toInt(), Gravity.BOTTOM))
         if (toque) montarToque(raiz, video, d)
         setContentView(raiz)
         // Celular: o título começa depois do botão de voltar (e abaixo da barra de status).
@@ -220,8 +220,8 @@ class NovelinhaPlayerActivity : ComponentActivity(), Carro.PausaAoDirigir {
         // A barra de baixo, que se arrasta para andar no episódio.
         barraToque = SeekBar(this).apply {
             max = 1000
-            progressTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
-            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFFF7EB6.toInt())
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFE50914.toInt())
+            thumbTintList = android.content.res.ColorStateList.valueOf(0xFFE50914.toInt())
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0x44FFFFFF)
             setPadding((14 * d).toInt(), 0, (14 * d).toInt(), 0)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
