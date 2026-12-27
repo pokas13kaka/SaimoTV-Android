@@ -1040,9 +1040,11 @@ open class PaginaActivity : TelaComMenu() {
                 fila("Anos 2000", porPop.filter { it.ano in 2000..2009 })
             }
             fila(if (serie) "Séries Brasileiras" else "Cinema Nacional", porPop.filter { info[it]?.pais == "BR" })
-            ColecoesVod.filtros.forEach { c ->
-                fila(c.rotulo, porPop.filter { ColecoesVod.tem(it.alvo.titulo, it.alvo.serie, c.id) })
-            }
+            // Uma consulta por título: coleção por coleção travava o acervo de filmes.
+            val porColecao = HashMap<String, MutableList<Candidato>>()
+            for (c in porPop) for (id in ColecoesVod.ids(c.alvo.titulo, c.alvo.serie))
+                porColecao.getOrPut(id) { mutableListOf() }.let { if (it.size < 25) it.add(c) }
+            ColecoesVod.filtros.forEach { c -> fila(c.rotulo, porColecao[c.id].orEmpty()) }
             saida
         }
         val tipoDaGrade = if (serie) GradeActivity.SERIES else GradeActivity.FILMES
