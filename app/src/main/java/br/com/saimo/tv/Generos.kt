@@ -62,7 +62,12 @@ object Generos {
 
     private fun registro(titulo: String, serie: Boolean): Registro? {
         val mapa = if (serie) series else filmes
-        return mapa[titulo] ?: mapa[semAno(titulo)] ?: run { faltou(); null }
+        mapa[titulo]?.let { return it }
+        val achado = mapa[semAno(titulo)] ?: run { faltou(); return null }
+        // Mesmo nome, outro ano: é outro filme, e não pode herdar capa nem ficha.
+        val pedido = ANO_DO_TITULO.find(titulo)?.groupValues?.get(1)?.toIntOrNull() ?: return achado
+        val doRegistro = InfoDosTitulos.de(semAno(titulo), serie)?.ano ?: 0
+        return if (doRegistro > 0 && kotlin.math.abs(doRegistro - pedido) > 1) null else achado
     }
 
     /// Para buscar o arquivo novo de onde não há Context (capa, id).
@@ -97,6 +102,7 @@ object Generos {
         return todos.filterIndexed { i, _ -> bits and (1 shl i) != 0 }
     }
 
+    private val ANO_DO_TITULO = Regex("\\((\\d{4})\\)\\s*$")
     private val ANO_NO_FIM = Regex("\\s*\\(\\d{4}\\)\\s*$")
 
     fun semAno(titulo: String): String = titulo.replace(ANO_NO_FIM, "").trim()

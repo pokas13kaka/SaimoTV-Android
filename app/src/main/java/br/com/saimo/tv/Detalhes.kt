@@ -102,7 +102,8 @@ object Detalhes {
         val id = idConhecido?.takeIf { it > 0 }
             ?: imdbId?.takeIf { it.isNotBlank() }?.let { IdResolver.referenciaPorImdb(it, serie)?.tmdbId }
             ?: Generos.id(titulo, serie)
-            ?: buscarId(titulo, serie)
+            ?: buscarId(Generos.semAno(titulo), serie,
+                Regex("\\((\\d{4})\\)\\s*$").find(titulo)?.groupValues?.get(1).orEmpty())
             ?: return@withContext null
         val ficha = baixar(id, serie) ?: return@withContext null
         synchronized(guardadas) { guardadas[marca] = ficha }

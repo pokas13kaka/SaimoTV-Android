@@ -1009,7 +1009,11 @@ open class PaginaActivity : TelaComMenu() {
             val porPop = todosOsTitulos.sortedByDescending { pop(it) }
             val saida = mutableListOf<Pair<Pair<String, String?>, List<Candidato>>>()
             fun fila(nome: String, itens: List<Candidato>, genero: String? = null) {
-                if (itens.size >= 6) saida += (nome to genero) to itens.take(25)
+                // A mesma capa é o mesmo filme com dois nomes: fica o mais completo.
+                val unicos = itens.groupBy { it.capa }.values.map { iguais ->
+                    iguais.maxWith(compareBy<Candidato> { it.ano }.thenBy { it.alvo.titulo.length })
+                }
+                if (unicos.size >= 6) saida += (nome to genero) to unicos.take(25)
             }
             fun generos(nome: String, vararg g: String) {
                 val bits = g.fold(0) { soma, n -> soma or Generos.bit(n) }
