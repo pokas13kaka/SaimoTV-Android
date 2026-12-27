@@ -202,8 +202,8 @@
         android:paddingBottom="24dp">
 
         <ProgressBar android:id="@+id/bannerProgress" style="?android:attr/progressBarStyleHorizontal"
-            android:layout_width="match_parent" android:layout_height="2dp" android:max="1000"
-            android:layout_marginBottom="12dp" android:progressDrawable="@drawable/barra_tempo" />
+            android:layout_width="0dp" android:layout_height="0dp" android:max="1000"
+            android:layout_marginBottom="0dp" android:progressDrawable="@drawable/barra_tempo" />
 
         <ImageView android:id="@+id/bannerServidores" android:visibility="gone" android:layout_width="34dp" android:layout_height="34dp"
             android:layout_gravity="end" android:layout_marginTop="6dp" android:background="@drawable/faixa_botao"
@@ -223,22 +223,22 @@
                 android:layout_marginEnd="40dp" android:orientation="vertical">
                 <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content"
                     android:orientation="horizontal">
-                    <TextView android:id="@+id/bannerNumber" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:layout_marginEnd="8dp"
+                    <TextView android:id="@+id/bannerNumber" android:layout_width="0dp"
+                        android:layout_height="0dp" android:layout_marginEnd="0dp"
                         android:textColor="@color/accent" android:textSize="14sp" />
                     <TextView android:id="@+id/bannerChannel" android:layout_width="wrap_content"
                         android:layout_height="wrap_content" android:ellipsize="end"
                         android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="14sp"  android:maxWidth="380dp" />
-                    <TextView android:id="@+id/bannerResolution" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:layout_marginStart="8dp"
+                    <TextView android:id="@+id/bannerResolution" android:layout_width="0dp"
+                        android:layout_height="0dp" android:layout_marginStart="0dp"
                         android:textColor="@color/text_secondary" android:textSize="12sp" android:visibility="gone" />
                 </LinearLayout>
-                <TextView android:id="@+id/bannerTimes" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="12sp"  android:maxWidth="420dp" />
+                <TextView android:id="@+id/bannerTimes" android:layout_width="0dp" android:layout_height="0dp" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="12sp"  android:maxWidth="420dp" />
                 <TextView android:id="@+id/bannerProgramme" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_primary" android:textSize="17sp"  android:maxWidth="420dp" />
             </LinearLayout>
 
             <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="vertical">
-                <TextView android:id="@+id/bannerProximoHora" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="12sp"  android:maxWidth="300dp" />
+                <TextView android:id="@+id/bannerProximoHora" android:layout_width="0dp" android:layout_height="0dp" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_secondary" android:textSize="12sp"  android:maxWidth="300dp" />
                 <TextView android:id="@+id/bannerProximo" android:layout_width="wrap_content" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_primary" android:textSize="15sp"  android:maxWidth="300dp" />
             </LinearLayout>
 
@@ -249,7 +249,7 @@
                 android:textColor="@color/faixa_texto" android:textSize="14sp" />
         </LinearLayout>
 
-        <TextView android:id="@+id/bannerSource" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_faint" android:textSize="12sp" android:visibility="gone" />
+        <TextView android:id="@+id/bannerSource" android:layout_width="0dp" android:layout_height="0dp" android:ellipsize="end" android:maxLines="1" android:textColor="@color/text_faint" android:textSize="12sp" android:visibility="gone" />
     </LinearLayout>
 
     <!-- Com a lista aberta: o que passa agora e a seguir no canal focado,
