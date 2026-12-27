@@ -9,8 +9,8 @@ import android.view.*
 import android.widget.*
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.*
-import coil.dispose
-import coil.load
+import coil3.dispose
+import coil3.load
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.*
