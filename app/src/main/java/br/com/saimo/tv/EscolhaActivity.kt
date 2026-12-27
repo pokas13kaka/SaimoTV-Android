@@ -1038,6 +1038,16 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             }
             if (passo != 0 && andarNaFileira(passo)) return true
         }
+        // Descer do destaque ("Assistir" ou carrossel) entra na primeira fileira, não no menu.
+        if (tv && !catalogoAberto && event.keyCode == KeyEvent.KEYCODE_DPAD_DOWN) {
+            val atual = currentFocus
+            if (atual != null && dentro(atual, findViewById(R.id.homeHeroi))) {
+                if (event.action == KeyEvent.ACTION_DOWN) {
+                    conteudo.getFocusables(View.FOCUS_DOWN).firstOrNull { it !== conteudo && it.isShown }?.requestFocus()
+                }
+                return true
+            }
+        }
         // Subir da primeira fileira volta para o destaque grande.
         if (tv && modoLista && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             val atual = currentFocus
