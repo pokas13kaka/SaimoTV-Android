@@ -1598,7 +1598,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             id = View.generateViewId()
             tag = marca
             contentDescription = texto
-            setBackgroundResource(R.drawable.botao_player)
+            setBackgroundResource(R.drawable.botao_player_limpo)
             imageTintList = androidx.core.content.ContextCompat.getColorStateList(context, R.color.texto_botao_ficha)
             isFocusable = true
             setPadding(dp(8), dp(8), dp(8), dp(8))
