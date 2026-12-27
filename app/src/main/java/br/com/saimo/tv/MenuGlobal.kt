@@ -180,6 +180,7 @@ object MenuGlobal {
             layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,
                 ViewGroup.LayoutParams.WRAP_CONTENT).apply { if (emPe) topMargin = (8 * d).toInt() else marginStart = (12 * d).toInt() }
         }
+        relogio.visibility = View.GONE
         barra.addView(relogio)
         val hora = SimpleDateFormat("HH:mm", Locale("pt", "BR"))
         val handler = Handler(Looper.getMainLooper())

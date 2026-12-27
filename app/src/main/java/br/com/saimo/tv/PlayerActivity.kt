@@ -402,7 +402,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             if (BuildConfig.FLAVOR == "celular") return@launch
             val logo = findViewById<ImageView>(R.id.playerLogo)
             logo.load(url) {
-                listener(onSuccess = { _, _ -> logo.visibility = View.VISIBLE })
+                listener(onSuccess = { _, _ -> logo.visibility = View.VISIBLE; titulo.visibility = View.GONE })
             }
         }
     }
@@ -1065,7 +1065,7 @@ class PlayerActivity : AppCompatActivity(), Connect.Listener, Carro.PausaAoDirig
             var rotulo = rotuloResolucao(videoSize.width, videoSize.height).substringAfter(" · ")
             if (rotulo.isNotBlank()) rotulo += Upscaling.sufixoResolucao(videoSize.height, videoSize.width)
             resolucao.text = rotulo
-            resolucao.visibility = if (rotulo.isBlank()) View.GONE else View.VISIBLE
+            resolucao.visibility = View.GONE
             atualizarJanelinha()
         }
 

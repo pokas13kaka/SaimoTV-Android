@@ -86,10 +86,11 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
                 override fun afterTextChanged(s: android.text.Editable?) {
                     val novo = s?.toString().orEmpty()
                     if (novo == digitado.toString()) return
-                    digitado.clear(); digitado.append(novo.take(40)); atualizar()
+                    digitado.clear(); digitado.append(novo.take(40))
                 }
             })
             e.setOnEditorActionListener { v, _, _ ->
+                atualizar(true)
                 (getSystemService(INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager).hideSoftInputFromWindow(v.windowToken, 0); true
             }
             if (digitado.isEmpty()) e.post { e.requestFocus()
@@ -173,9 +174,10 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         val grade = findViewById<GridLayout>(R.id.buscaTeclas)
         val teclas = ('A'..'Z').map { it.toString() } + (0..9).map { it.toString() }
         for (t in teclas) grade.addView(tecla(t, 1) { digitar(t.lowercase()) })
-        grade.addView(tecla(getString(R.string.busca_espaco), 2) { digitar(" ") })
+        grade.addView(tecla(getString(R.string.busca_espaco), 1) { digitar(" ") })
         grade.addView(tecla(getString(R.string.busca_apagar), 1) { apagar() }.also { Icones.so(it as TextView, R.drawable.ic_backspace, 1.2f) })
-        grade.addView(tecla(getString(R.string.busca_limpar), 2) { digitado.clear(); atualizar(true) })
+        grade.addView(tecla(getString(R.string.busca_limpar), 1) { digitado.clear(); atualizar(true) })
+        grade.addView(tecla("buscar", 2) { atualizar(true) })
         val temVoz = packageManager.queryIntentActivities(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isNotEmpty()
         if (temVoz) grade.addView(tecla(getString(R.string.busca_voz), 1) { ouvir() }.also { Icones.so(it as TextView, R.drawable.ic_mic, 1.2f) })
     }
@@ -316,13 +318,21 @@ class BuscaActivity : TelaComMenu(), Connect.Listener {
         if (digitado.length >= 40) return
         digitado.append(t)
         abrirTeclado()
-        atualizar()
+        mostrarDigitado()
+    }
+
+    /** Só mostra o que foi digitado; a busca espera a tecla "buscar". */
+    private fun mostrarDigitado() {
+        trabalho?.cancel()
+        val e = campo as? android.widget.EditText
+        if (e == null) campo.text = digitado
+        else if (e.text.toString() != digitado.toString()) { e.setText(digitado); e.setSelection(e.text.length) }
     }
 
     private fun apagar() {
         if (digitado.isNotEmpty()) digitado.deleteCharAt(digitado.length - 1)
         abrirTeclado()
-        atualizar()
+        mostrarDigitado()
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
