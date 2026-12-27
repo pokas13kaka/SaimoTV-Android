@@ -12,7 +12,7 @@
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingTop="48dp">
-        <ImageView android:id="@+id/campeonatoInicio" android:layout_width="42dp" android:layout_height="42dp"
+        <ImageView android:id="@+id/campeonatoInicio" android:visibility="gone" android:layout_width="42dp" android:layout_height="42dp"
             android:padding="9dp" android:background="@drawable/item_painel" android:focusable="true"
             android:contentDescription="@string/menu_inicio" android:src="@drawable/ic_home"
             android:tint="@color/texto_botao_ficha" />
