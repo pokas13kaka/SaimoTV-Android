@@ -121,7 +121,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:background="@drawable/bg_bottom_scrim"
+        android:background="@drawable/bg_player_baixo"
         android:clipChildren="false"
         android:clipToPadding="false"
         android:orientation="vertical"
