@@ -187,12 +187,14 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         // Favoritos e "continuar" podem ter mudado em outra tela.
         lifecycleScope.launch(semDerrubar) { atualizarTela() }
+        reiniciarGiro()
         Conta.assinar(aoSincronizar)
     }
 
     override fun onPause() {
         super.onPause()
         Conta.cancelar(aoSincronizar)
+        handler.removeCallbacks(girarAlta)
         if (Connect.listener === this) Connect.listener = null
     }
 
@@ -506,7 +508,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         }
         itensDoMenu.clear()
         val altura = resources.displayMetrics.heightPixels
-        val icone_ = (altura * 0.047f).toInt()
+        val icone_ = (altura * 0.040f).toInt()
         fun item(aba: Aba, nome: CharSequence, icone: Int, cor: Int = Color.WHITE, aoClicar: () -> Unit) {
             lista.addView(TextView(this).apply {
                 tag = aba
@@ -514,7 +516,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 contentDescription = nome
                 itensDoMenu += this to nome
                 setTextColor(Color.WHITE)
-                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, altura * 0.033f)
+                setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, altura * 0.030f)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
                 gravity = Gravity.CENTER_VERTICAL
@@ -529,29 +531,28 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                 isFocusable = true
                 isClickable = true
                 setOnClickListener { aoClicar() }
-            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (altura * 0.095f).toInt())
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, (altura * 0.082f).toInt())
                 .apply { bottomMargin = (altura * 0.008f).toInt() })
         }
         fun ir(aba: Aba) = MenuGlobal.ir(this, aba, Aba.INICIO)
-        item(Aba.BUSCAR, "Busca", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
-        item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
-        item(Aba.AO_VIVO, "Agora na TV", R.drawable.ic_menu_tv) { ir(Aba.AO_VIVO) }
-        item(Aba.ON_DEMAND, "Catálogo", R.drawable.ic_menu_lista) { escolherNoCatalogo() }
-        if (!BuildConfig.LOJA) {
-            val planos = android.text.SpannableString("Conheça os planos  TV").apply {
-                setSpan(android.text.style.BackgroundColorSpan(0xFFB51225.toInt()), length - 2, length, 0)
-                setSpan(android.text.style.RelativeSizeSpan(0.75f), length - 2, length, 0)
-            }
-            item(Aba.APOIE, planos, R.drawable.ic_menu_planos) { ir(Aba.APOIE) }
-        }
         item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
         fotoDoPerfilNoMenu(lista.findViewWithTag(Aba.PERFIL), icone_)
+        // O perfil só aparece com o menu aberto.
+        lista.findViewWithTag<View>(Aba.PERFIL).visibility = View.INVISIBLE
+        item(Aba.BUSCAR, "Pesquisar", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
+        item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
+        item(Aba.AO_VIVO, "Canais de TV", R.drawable.ic_menu_tv) { ir(Aba.AO_VIVO) }
+        item(Aba.ON_DEMAND, "Filmes", R.drawable.ic_menu_filmes) { GradeActivity.abrir(this, GradeActivity.FILMES) }
+        item(Aba.EXTRAS, "Séries", R.drawable.ic_menu_series) { GradeActivity.abrir(this, GradeActivity.SERIES) }
+        // Empurra as Configurações para o pé da tela.
+        lista.addView(View(this), LinearLayout.LayoutParams(1, 0, 1f))
         item(Aba.AJUSTES, "Configurações", R.drawable.ic_menu_ajustes) { ir(Aba.AJUSTES) }
         return ScrollView(this).apply {
             isFocusable = false
             isVerticalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(dp(MENU_ABERTO), LinearLayout.LayoutParams.MATCH_PARENT)
-            addView(lista)
+            isFillViewport = true
+            addView(lista, FrameLayout.LayoutParams(-1, -1))
         }
     }
 
@@ -612,9 +613,9 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         window.decorView.viewTreeObserver.addOnGlobalFocusChangeListener { antigo, novo ->
             if (antigo == null || novo == null || antigo === novo) return@addOnGlobalFocusChangeListener
             if (novo.rootView !== window.decorView) return@addOnGlobalFocusChangeListener
-            if (dentro(novo, conteudo) && !modoLista) {
+            if (dentro(novo, conteudo)) {
                 alternarModo(true)
-                novo.post { novo.requestRectangleOnScreen(android.graphics.Rect(0, 0, novo.width, novo.height)) }
+                conteudo.postDelayed({ if (novo.isFocused) alinharFileira(novo) }, 60)
             } else if (dentro(novo, findViewById(R.id.homeHeroi))) alternarModo(false)
             val faixa = novo.parent as? View
             // Aberto só enquanto o controle está no menu.
@@ -694,6 +695,9 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         findViewById<View>(R.id.homeHeroi).apply { layoutParams = layoutParams.apply { height = altura } }
         conteudo.layoutParams = (conteudo.layoutParams as FrameLayout.LayoutParams).apply { topMargin = altura }
         val visivel = if (lista) View.GONE else View.VISIBLE
+        // Folga no fim para a última fileira também chegar ao alto.
+        conteudo.getChildAt(0).apply { setPadding(paddingLeft, paddingTop, paddingRight, (tela.heightPixels * 0.40f).toInt()) }
+        if (!lista) conteudo.scrollTo(0, 0)
         for (id in listOf(R.id.homeAssistir, R.id.homeAltaRolagem, R.id.homeElenco))
             findViewById<View>(id).visibility = visivel
     }
@@ -760,14 +764,16 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
                     .apply { leftMargin = dp(8); bottomMargin = dp(6) })
                 setOnClickListener { abrirFicha(item) }
             }
-            cartao.setOnFocusChangeListener { v, foco ->
-                if (!foco) return@setOnFocusChangeListener
+            val mostrar = { v: View ->
                 val posicao = linha.indexOfChild(v)
                 for (i in 0 until linha.childCount)
                     linha.getChildAt(i).animate().alpha(if (i < posicao) 0f else 1f).setDuration(180).start()
                 v.post { rolagem.smoothScrollTo(v.left, 0) }
+                indiceDaAlta = posicao
                 destacar(item.titulo, item.serie) { abrirFicha(item) }
             }
+            cartao.tag = mostrar
+            cartao.setOnFocusChangeListener { v, foco -> if (foco) mostrar(v) }
             linha.addView(cartao, LinearLayout.LayoutParams(dp(168), dp(96)).apply { marginEnd = dp(10) })
             lifecycleScope.launch(semDerrubar) {
                 val ficha = Detalhes.de(item.titulo, item.serie)
@@ -781,6 +787,65 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     /** Vidro cinza-azulado com borda branca e cantos de 14dp. */
+    private var indiceDaAlta = 0
+    private val girarAlta = object : Runnable {
+        override fun run() {
+            passarAlta()
+            handler.postDelayed(this, 4_000L)
+        }
+    }
+
+    private fun passarAlta() {
+        if (modoLista || catalogoAberto || vazioVisivel() || MenuGlobal.temFoco(barraMenu)) return
+        val linha = findViewById<LinearLayout>(R.id.homeAlta)
+        if (linha.childCount < 2) return
+        indiceDaAlta = (indiceDaAlta + 1) % linha.childCount
+        val cartao = linha.getChildAt(indiceDaAlta)
+        @Suppress("UNCHECKED_CAST")
+        if (linha.hasFocus()) cartao.requestFocus() else (cartao.tag as? ((View) -> Unit))?.invoke(cartao)
+    }
+
+    /** Qualquer tecla pausa a passagem; parado, ela volta. */
+    private fun reiniciarGiro() {
+        handler.removeCallbacks(girarAlta)
+        if (tv) handler.postDelayed(girarAlta, 6_000L)
+    }
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        reiniciarGiro()
+    }
+
+    /** Esquerda e direita ficam dentro da fileira: no fim dela, o foco para. */
+    private fun andarNaFileira(passo: Int): Boolean {
+        val atual = currentFocus ?: return false
+        val linha = atual.parent as? LinearLayout ?: return false
+        if (linha.parent !is android.widget.HorizontalScrollView) return false
+        val emAlta = linha.id == R.id.homeAlta
+        if (!emAlta && !dentro(atual, conteudo)) return false
+        val alvo = linha.getChildAt(linha.indexOfChild(atual) + passo)
+        when {
+            alvo != null -> alvo.requestFocus()
+            passo < 0 && emAlta -> cardTv.requestFocus()
+            passo < 0 -> MenuGlobal.focar(barraMenu, Aba.INICIO)
+        }
+        return true
+    }
+
+    /** A fileira em foco sobe para o alto, sem sobras da anterior por cima do nome. */
+    private fun alinharFileira(foco: View) {
+        val coluna = conteudo.getChildAt(0) as android.view.ViewGroup
+        var grupo = foco
+        while (true) {
+            val pai = grupo.parent as? View ?: return
+            if (pai === coluna || (pai as? View)?.id == R.id.homeOutras) break
+            grupo = pai
+        }
+        val area = android.graphics.Rect(0, 0, grupo.width, grupo.height)
+        coluna.offsetDescendantRectToMyCoords(grupo, area)
+        conteudo.smoothScrollTo(0, area.top)
+    }
+
     private fun fundoDoItem() = StateListDrawable().apply {
         fun forma(cor: Long, borda: Long, largura: Int) = GradientDrawable().apply {
             setColor(cor.toInt())
@@ -798,6 +863,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val menu = barraMenu ?: return
         val sombra = sombraMenu ?: return
         menuRecolhido = recolher
+        itensDoMenu.firstOrNull { it.first.tag == Aba.PERFIL }?.first?.visibility =
+            if (recolher) View.INVISIBLE else View.VISIBLE
         itensDoMenu.forEach { (v, nome) -> v.text = if (recolher) "" else nome }
         animacaoMenu?.cancel()
         val de = menu.layoutParams.width
@@ -878,7 +945,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         return cartao
     }
 
-    private fun alturaDaCapa() = (resources.displayMetrics.heightPixels * 0.38f).toInt()
+    private fun alturaDaCapa() = (resources.displayMetrics.heightPixels * 0.30f).toInt()
     private fun larguraDaCapa() = (alturaDaCapa() * 0.68f).toInt()
 
     private var aoVivoMostrado = emptyList<String>()
@@ -920,7 +987,7 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val linha = findViewById<LinearLayout>(R.id.homeNoite)
         val tinhaFoco = linha.hasFocus()
         linha.removeAllViews()
-        val altura = (resources.displayMetrics.heightPixels * 0.28f).toInt()
+        val altura = (resources.displayMetrics.heightPixels * 0.20f).toInt()
         for (n in escolhidos) linha.addView(cartaoAoVivo(n),
             LinearLayout.LayoutParams((altura * 1.75f).toInt(), altura).apply { marginEnd = dp(10) })
         if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
@@ -971,12 +1038,14 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         for (fila in filas) {
             val itens = fila.itens.filter { it.tipo + it.titulo !in usados }.take(20)
             if (itens.size < 3) continue
-            outras.addView(texto(fila.titulo, 16f).apply { gravity = Gravity.START },
+            val grupo = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            outras.addView(grupo, LinearLayout.LayoutParams(-1, -2))
+            grupo.addView(texto(fila.titulo, 16f).apply { gravity = Gravity.START },
                 LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(10) })
             val linha = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             for (item in itens) linha.addView(cartaoDeCapa(item.titulo, item.titulo, item.capa, item.serie) { abrirFicha(item) },
                 LinearLayout.LayoutParams(larguraDaCapa(), alturaDaCapa()).apply { marginEnd = dp(10) })
-            outras.addView(android.widget.HorizontalScrollView(this).apply {
+            grupo.addView(android.widget.HorizontalScrollView(this).apply {
                 isHorizontalScrollBarEnabled = false
                 clipToPadding = false
                 setPadding(dp(6), dp(6), dp(6), dp(6))
@@ -1005,6 +1074,14 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         // Durante a abertura qualquer tecla pula, e nenhuma chega às fileiras.
         if (abertura?.tecla(event) == true) return true
+        if (tv && !catalogoAberto && event.action == KeyEvent.ACTION_DOWN) {
+            val passo = when (event.keyCode) {
+                KeyEvent.KEYCODE_DPAD_LEFT -> -1
+                KeyEvent.KEYCODE_DPAD_RIGHT -> 1
+                else -> 0
+            }
+            if (passo != 0 && andarNaFileira(passo)) return true
+        }
         // Subir da primeira fileira volta para o destaque grande.
         if (tv && modoLista && event.action == KeyEvent.ACTION_DOWN && event.keyCode == KeyEvent.KEYCODE_DPAD_UP) {
             val atual = currentFocus
@@ -1089,8 +1166,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         )
         private val SO_NOME_EXATO = setOf("hbo", "cinemax", "megapix", "tnt")
         /// Larguras do menu lateral, em dp: com os nomes e só com os ícones.
-        private const val MENU_ABERTO = 260
-        private const val MENU_RECOLHIDO = 68
+        private const val MENU_ABERTO = 200
+        private const val MENU_RECOLHIDO = 56
         private val COR_FUNDO = 0xFF17181C.toInt()
 
         /** Volta à tela inicial, fechando o que estiver por cima dela. */
