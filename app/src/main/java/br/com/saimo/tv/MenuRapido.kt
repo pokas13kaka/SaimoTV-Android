@@ -66,6 +66,7 @@ object MenuRapido {
         item("Pesquisar") { ir(Intent(tela, BuscaActivity::class.java)) }
         val inicio = item("Início") { ir(null) }
         item("Canais de TV") { ir(Intent(tela, MainActivity::class.java)) }
+        item("Futebol") { ir(Intent(tela, FutebolActivity::class.java)) }
         item("Filmes") { ir(GradeActivity.intent(tela, GradeActivity.FILMES)) }
         item("Séries") { ir(GradeActivity.intent(tela, GradeActivity.SERIES)) }
         espaco()

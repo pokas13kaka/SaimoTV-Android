@@ -377,7 +377,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         if (tv) {
             lifecycleScope.launch(semDerrubar) { mostrarFilmes() }
             lifecycleScope.launch(semDerrubar) { mostrarAoVivo() }
-            lifecycleScope.launch(semDerrubar) { mostrarJogos() }
         } else {
             canaisTv.text = if (canais.isEmpty()) "" else "${canais.size} canais"
             val favoritos = canais.count { Favorites.contains(it.name) } + VodFavoritos.lista(this).size
@@ -538,13 +537,12 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         fun ir(aba: Aba) = MenuGlobal.ir(this, aba, Aba.INICIO)
         item(Aba.PERFIL, Perfis.ativo().nome, R.drawable.ic_info, 0xFF535353.toInt()) { ir(Aba.PERFIL) }
         fotoDoPerfilNoMenu(lista.findViewWithTag(Aba.PERFIL), icone_)
-        // O perfil só aparece com o menu aberto.
         fun espaco() = lista.addView(View(this), LinearLayout.LayoutParams(1, (altura * 0.045f).toInt()))
-        lista.findViewWithTag<View>(Aba.PERFIL).visibility = View.INVISIBLE
         espaco()
         item(Aba.BUSCAR, "Pesquisar", R.drawable.ic_menu_busca) { ir(Aba.BUSCAR) }
         item(Aba.INICIO, "Início", R.drawable.ic_menu_inicio) { if (catalogoAberto) fecharCatalogo(); focarPrimeiro() }
         item(Aba.AO_VIVO, "Canais de TV", R.drawable.ic_menu_tv) { ir(Aba.AO_VIVO) }
+        item(Aba.EVENTOS, "Futebol", R.drawable.ic_football) { startActivity(Intent(this, FutebolActivity::class.java)) }
         item(Aba.ON_DEMAND, "Filmes", R.drawable.ic_menu_filmes) { GradeActivity.abrir(this, GradeActivity.FILMES) }
         item(Aba.FAVORITOS, "Séries", R.drawable.ic_menu_series) { GradeActivity.abrir(this, GradeActivity.SERIES) }
         espaco()
@@ -627,7 +625,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             recolherMenu(faixa?.id != R.id.menuGlobalAbas)
         }
         recolherMenu(true)
-        montarLigas()
     }
 
     /**
@@ -793,110 +790,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
 
     /** Vidro cinza-azulado com borda branca e cantos de 14dp. */
     private var indiceDaAlta = 0
-    private var recomendados = emptyList<Destaques.Item>()
-    private var jogosMostrados = ""
-
-    private class JogoGrande(val casa: String, val fora: String, val casaLogo: String, val foraLogo: String,
-                             val quando: String, val canal: String?)
-
-    private val grandes = listOf("arsenal", "chelsea", "liverpool", "manchester city", "man city",
-        "manchester united", "man united", "man utd", "tottenham", "newcastle")
-
-    private fun ehGrande(time: String) = grandes.any { time.lowercase().contains(it) }
-
-    private suspend fun jogosDoDia(): List<JogoGrande> {
-        if (JOGOS_DE_TESTE) {
-            fun escudo(id: Int) = "https://a.espncdn.com/i/teamlogos/soccer/500/$id.png"
-            return listOf(
-                JogoGrande("Arsenal", "Liverpool", escudo(359), escudo(364), "TESTE • Hoje 16:00", null),
-                JogoGrande("Manchester City", "Manchester United", escudo(382), escudo(360), "TESTE • Hoje 18:30", null),
-                JogoGrande("Chelsea", "Tottenham", escudo(363), escudo(367), "TESTE • Hoje 21:00", null))
-        }
-        val agora = System.currentTimeMillis()
-        return AgendaDeJogos.buscar(false).orEmpty().filter {
-            val liga = it.liga.lowercase()
-            (liga.contains("premier league") || liga.contains("inglês")) && !it.acabou(agora) &&
-                AgendaDeJogos.diaDe(it.inicio) == AgendaDeJogos.diaDe(agora) &&
-                (ehGrande(it.casa) || ehGrande(it.fora))
-        }.sortedWith(compareBy<AgendaDeJogos.Jogo> { !(ehGrande(it.casa) && ehGrande(it.fora)) }.thenBy { it.inicio })
-            .map {
-                JogoGrande(it.casa, it.fora, it.casaLogo, it.foraLogo,
-                    if (it.aoVivo(agora)) "AO VIVO" else "Hoje " + AgendaDeJogos.quando(this, it.inicio, agora),
-                    it.canal?.name)
-            }
-    }
-
-    /** Com jogo grande no dia, ele ocupa o lugar dos recomendados. */
-    private suspend fun mostrarJogos() {
-        val jogos = jogosDoDia()
-        val chave = jogos.joinToString { it.casa + it.fora + it.quando }
-        if (chave == jogosMostrados) return
-        val tinhaJogos = jogosMostrados.isNotEmpty()
-        jogosMostrados = chave
-        if (jogos.isEmpty()) {
-            if (tinhaJogos) preencherAlta(recomendados)
-            return
-        }
-        val linha = findViewById<LinearLayout>(R.id.homeAlta)
-        val rolagem = findViewById<android.widget.HorizontalScrollView>(R.id.homeAltaRolagem)
-        val tinhaFoco = linha.hasFocus()
-        linha.removeAllViews()
-        for (jogo in jogos) {
-            val cartao = FrameLayout(this).apply {
-                setBackgroundResource(R.drawable.home_capa_fundo)
-                clipToOutline = true
-                foreground = getDrawable(R.drawable.home_capa_foco)
-                isFocusable = true
-                isClickable = true
-                contentDescription = jogo.casa + " x " + jogo.fora
-            }
-            for ((url, lado) in listOf(jogo.casaLogo to Gravity.START, jogo.foraLogo to Gravity.END)) {
-                val escudo = ImageView(this)
-                if (url.isNotBlank()) escudo.load(url)
-                cartao.addView(escudo, FrameLayout.LayoutParams(dp(48), dp(48), lado or Gravity.CENTER_VERTICAL)
-                    .apply { marginStart = dp(20); marginEnd = dp(20) })
-            }
-            cartao.addView(texto("x", 18f), FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
-            cartao.addView(texto(jogo.quando, 10f).apply { setPadding(0, 0, 0, dp(6)) },
-                FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
-            val abrir = {
-                val canal = jogo.canal
-                if (canal != null) sintonizarCanal(canal, null)
-                else CampeonatoActivity.abrir(this, Campeonatos.LIGAS.first { it.espn == "eng.1" })
-            }
-            val mostrar = { v: View ->
-                val posicao = linha.indexOfChild(v)
-                for (i in 0 until linha.childCount)
-                    linha.getChildAt(i).animate().alpha(if (i < posicao) 0f else 1f).setDuration(180).start()
-                v.post { rolagem.smoothScrollTo(v.left, 0) }
-                indiceDaAlta = posicao
-                destacarJogo(jogo, abrir)
-            }
-            cartao.tag = mostrar
-            cartao.setOnClickListener { abrir() }
-            cartao.setOnFocusChangeListener { v, foco -> if (foco) mostrar(v) }
-            linha.addView(cartao, LinearLayout.LayoutParams(dp(168), dp(96)).apply { marginEnd = dp(10) })
-        }
-        indiceDaAlta = 0
-        rolagem.scrollTo(0, 0)
-        rolagem.post { linha.setPadding(0, dp(8), (rolagem.width - dp(178)).coerceAtLeast(0), dp(8)) }
-        if (tinhaFoco) linha.getChildAt(0)?.requestFocus()
-        destacarJogo(jogos[0]) {
-            (linha.getChildAt(0))?.performClick()
-        }
-    }
-
-    private fun destacarJogo(jogo: JogoGrande, abrir: () -> Unit) {
-        acaoDoHeroi = abrir
-        buscaDoHeroi?.cancel()
-        findViewById<TextView>(R.id.homeNome).text = jogo.casa + " x " + jogo.fora
-        findViewById<TextView>(R.id.homeInfo).text = "Premier League   •   " + jogo.quando
-        findViewById<TextView>(R.id.homeSinopse).text = "Jogo grande do futebol inglês."
-        findViewById<TextView>(R.id.homeElenco).text = ""
-        imagemDeFundo.setImageDrawable(GradientDrawable(GradientDrawable.Orientation.TL_BR,
-            intArrayOf(0xFF05130B.toInt(), 0xFF0F4D2A.toInt(), 0xFF2A0A45.toInt())))
-    }
-
     private val girarAlta = object : Runnable {
         override fun run() {
             passarAlta()
@@ -972,8 +865,8 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         val menu = barraMenu ?: return
         val sombra = sombraMenu ?: return
         menuRecolhido = recolher
-        itensDoMenu.firstOrNull { it.first.tag == Aba.PERFIL }?.first?.visibility =
-            if (recolher) View.INVISIBLE else View.VISIBLE
+        // Transparente, mas ainda focável: a seta para a esquerda o traz de volta.
+        menu.animate().alpha(if (recolher) 0f else 1f).setDuration(180).start()
         itensDoMenu.forEach { (v, nome) -> v.text = if (recolher) "" else nome }
         animacaoMenu?.cancel()
         val de = menu.layoutParams.width
@@ -985,48 +878,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             start()
         }
         sombra.animate().alpha(if (recolher) 0f else 1f).setDuration(180).start()
-    }
-
-    /** Os círculos dos campeonatos, com o nome embaixo; o último junta os demais. */
-    private fun montarLigas() {
-        val linha = findViewById<LinearLayout>(R.id.homeLigas)
-        linha.removeAllViews()
-        for (liga in List<Campeonatos.Liga?>(Campeonatos.LIGAS.size + 1) { Campeonatos.LIGAS.getOrNull(it) }) {
-            val nome = liga?.nome ?: "Outros"
-            val logo = ImageView(this).apply {
-                setPadding(dp(14), dp(14), dp(14), dp(14))
-                if (liga == null) setImageResource(R.drawable.ic_football)
-                else if (liga.arte != 0) setImageResource(liga.arte)
-            }
-            fun circulo(borda: Int, largura: Int) = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(0xFF0E0E10.toInt())
-                setStroke(dp(largura), borda)
-            }
-            val bola = FrameLayout(this).apply {
-                background = StateListDrawable().apply {
-                    addState(intArrayOf(android.R.attr.state_focused), circulo(0xFFFFFFFF.toInt(), 3))
-                    addState(intArrayOf(), circulo(0x55FFFFFF, 1))
-                }
-                isDuplicateParentStateEnabled = true
-                addView(logo, FrameLayout.LayoutParams(-1, -1))
-            }
-            linha.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER_HORIZONTAL
-                contentDescription = nome
-                isFocusable = true
-                isClickable = true
-                addView(bola, LinearLayout.LayoutParams(dp(76), dp(76)))
-                addView(texto(nome, 11f).apply { maxLines = 1 }, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
-                setOnFocusChangeListener { v, foco ->
-                    val escala = if (foco) 1.08f else 1f
-                    v.animate().scaleX(escala).scaleY(escala).setDuration(120).start()
-                }
-                setOnClickListener { CampeonatoActivity.abrir(this@EscolhaActivity, liga) }
-            }, LinearLayout.LayoutParams(dp(88), -2).apply { marginEnd = dp(8) })
-            if (liga != null && liga.arte == 0) lifecycleScope.launch(semDerrubar) { Campeonatos.logo(liga)?.let { logo.load(it) } }
-        }
     }
 
     private fun cartaoDeCapa(titulo: String, nomeDaCapa: String, endereco: String, serie: Boolean,
@@ -1137,7 +988,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
         filmesMostrados = chaves
         // Em alta ao lado do nome, alternando filme e série.
         val alta = (0 until 6).flatMap { listOfNotNull(filmes.getOrNull(it), series.getOrNull(it)) }
-        recomendados = alta
         preencherAlta(alta)
         preencherFaixa(R.id.homeSeriesGrupo, R.id.homeSeries, series)
         preencherFaixa(R.id.homeFilmesGrupo, R.id.homeFilmes, filmes)
@@ -1163,8 +1013,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
             })
         }
         alta.firstOrNull()?.let { primeiro -> destacar(primeiro.titulo, primeiro.serie) { abrirFicha(primeiro) } }
-        jogosMostrados = ""
-        mostrarJogos()
     }
 
     private fun preencherFaixa(grupo: Int, faixa: Int, itens: List<Destaques.Item>) {
@@ -1264,8 +1112,6 @@ class EscolhaActivity : TelaComMenu(), Connect.Listener {
     }
 
     companion object {
-        /** TROQUE para false depois de ver como os jogos ficam: aí só aparecem jogos reais. */
-        private const val JOGOS_DE_TESTE = true
         private val PRINCIPAIS = listOf(
             "premiereclubes" to R.drawable.fundo_premiere,
             "sportv" to R.drawable.fundo_sportv,
