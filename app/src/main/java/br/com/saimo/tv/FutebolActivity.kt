@@ -225,11 +225,15 @@ class FutebolActivity : AppCompatActivity() {
 
     /** Abre o canal do jogo, quando a agenda informa qual é. */
     private fun assistir(p: Campeonatos.Partida) {
-        fun limpo(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD)
-            .replace(Regex("\\p{Mn}+"), "").lowercase()
-        val jogo = agenda.firstOrNull {
-            limpo(it.casa).contains(limpo(p.casa.nome)) && limpo(it.fora).contains(limpo(p.fora.nome))
-        }
+        // A ESPN abrevia alguns nomes; a agenda escreve por extenso.
+        fun extenso(s: String) = s.replace("Man Utd", "Manchester United").replace("Man City", "Manchester City")
+            .replace("Nottm", "Nottingham").replace("C Palace", "Crystal Palace")
+        fun igual(a: String, b: String) = AgendaDeJogos.mesmoTime(extenso(a), extenso(b))
+        // Mesmo horário (até 4 h de diferença) e pelo menos um dos times.
+        val jogo = agenda.filter {
+            it.canal != null && kotlin.math.abs(p.inicio - it.inicio) < 4 * 3_600_000L &&
+                (igual(p.casa.nome, it.casa) || igual(p.fora.nome, it.fora))
+        }.minByOrNull { kotlin.math.abs(p.inicio - it.inicio) }
         val canal = jogo?.canal
         if (canal != null) startActivity(Intent(this, MainActivity::class.java).putExtra(MainActivity.EXTRA_CANAL, canal.name))
         else Toast.makeText(this, "Ainda não há canal informado para este jogo.", Toast.LENGTH_SHORT).show()
